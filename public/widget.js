@@ -31,6 +31,7 @@
     commentValue: "",
     isSubmitting: false,
     isSuccess: false,
+    handledInCurrentLoad: false,
     errorMessage: "",
     isOpen: false,
   };
@@ -92,11 +93,54 @@
     }
   }
 
+  function resolveUserIdentifier(scriptEl) {
+    var attr =
+      scriptEl &&
+      (scriptEl.getAttribute("data-user-id") ||
+        scriptEl.getAttribute("data-user-identifier") ||
+        scriptEl.getAttribute("data-user"));
+    if (attr && String(attr).trim()) {
+      return String(attr).trim();
+    }
+    if (
+      window.RateHubWidgetConfig &&
+      window.RateHubWidgetConfig.userId !== undefined &&
+      window.RateHubWidgetConfig.userId !== null
+    ) {
+      var cfgVal = String(window.RateHubWidgetConfig.userId).trim();
+      if (cfgVal) {
+        return cfgVal;
+      }
+    }
+    return "";
+  }
+
+  function getScopePrefix(config) {
+    return (
+      encodeURIComponent(state.clientId || "webpkl") +
+      ":" +
+      encodeURIComponent((config && config.configId) || "default")
+    );
+  }
+
   function getSessionKey(config) {
-    return "ratehub_v1_session_" + state.clientId + "_" + config.configId;
+    var userSuffix = state.userId
+      ? "u_" + encodeURIComponent(state.userId)
+      : "anon";
+    return "ratehub_v1_session:" + getScopePrefix(config) + ":" + userSuffix;
   }
 
   function getUserSubmittedKey(config) {
+    if (!state.userId) return "";
+    return (
+      "ratehub_v1_user_submitted:" +
+      getScopePrefix(config) +
+      ":" +
+      encodeURIComponent(state.userId)
+    );
+  }
+
+  function getLegacyUserSubmittedKey(config) {
     if (!state.userId) return "";
     return (
       "ratehub_v1_submitted_" +
@@ -105,6 +149,16 @@
       config.configId +
       "_" +
       state.userId
+    );
+  }
+
+  function getUserSessionDismissedKey(config) {
+    if (!state.userId) return "";
+    return (
+      "ratehub_v1_user_dismissed:" +
+      getScopePrefix(config) +
+      ":" +
+      encodeURIComponent(state.userId)
     );
   }
 
@@ -117,28 +171,56 @@
       return storageGet(window.sessionStorage, getSessionKey(config)) !== "1";
     }
     if (freq === "once_per_user") {
+      if (!state.userId) {
+        return !state.handledInCurrentLoad;
+      }
+
       var userKey = getUserSubmittedKey(config);
-      if (userKey && storageGet(window.localStorage, userKey) === "1") {
+      var legacyUserKey = getLegacyUserSubmittedKey(config);
+      if (
+        (userKey && storageGet(window.localStorage, userKey) === "1") ||
+        (legacyUserKey &&
+          storageGet(window.localStorage, legacyUserKey) === "1")
+      ) {
         return false;
       }
-      return storageGet(window.sessionStorage, getSessionKey(config)) !== "1";
+
+      var dismissedKey = getUserSessionDismissedKey(config);
+      if (
+        dismissedKey &&
+        storageGet(window.sessionStorage, dismissedKey) === "1"
+      ) {
+        return false;
+      }
+
+      return true;
     }
     return true;
   }
 
   function markSessionSuppressed(config) {
     var freq = config.popup && config.popup.frequency;
-    if (freq === "once_per_session" || freq === "once_per_user") {
+    if (freq === "once_per_session") {
       storageSet(window.sessionStorage, getSessionKey(config), "1");
+      return;
+    }
+    if (freq === "once_per_user") {
+      state.handledInCurrentLoad = true;
+      var dismissedKey = getUserSessionDismissedKey(config);
+      if (dismissedKey) {
+        storageSet(window.sessionStorage, dismissedKey, "1");
+      }
     }
   }
 
   function markSubmitted(config) {
     var freq = config.popup && config.popup.frequency;
-    if (freq === "once_per_session" || freq === "once_per_user") {
+    if (freq === "once_per_session") {
       storageSet(window.sessionStorage, getSessionKey(config), "1");
+      return;
     }
     if (freq === "once_per_user") {
+      state.handledInCurrentLoad = true;
       var userKey = getUserSubmittedKey(config);
       if (userKey) {
         storageSet(window.localStorage, userKey, "1");
@@ -953,7 +1035,7 @@
     var clientAttr = (scriptEl.getAttribute("data-client") || "webpkl").trim();
     var apiBaseAttr = (scriptEl.getAttribute("data-api-base") || "").trim();
     var submitUrlAttr = (scriptEl.getAttribute("data-submit-url") || "").trim();
-    var userIdAttr = (scriptEl.getAttribute("data-user-id") || "").trim();
+    var userIdValue = resolveUserIdentifier(scriptEl);
     var csrfAttr = (scriptEl.getAttribute("data-csrf-token") || "").trim();
 
     state.clientId = clientAttr || "webpkl";
@@ -961,7 +1043,7 @@
       ? apiBaseAttr.replace(/\/+$/, "")
       : resolveOrigin(scriptEl.src);
     state.submitUrl = submitUrlAttr;
-    state.userId = userIdAttr;
+    state.userId = userIdValue;
     state.csrfToken = csrfAttr;
 
     var controller =

@@ -1,5 +1,8 @@
 import { io } from "next/cache";
-import { normalizeAppearance } from "@/lib/rating-config/schema";
+import {
+  DEFAULT_RATING_CONFIG_VALUES,
+  normalizeAppearance,
+} from "@/lib/rating-config/schema";
 import type { DataResult } from "./ratings";
 import { createClient } from "./server";
 import { createServiceClient } from "./service";
@@ -92,6 +95,22 @@ export function normalizeRatingConfigRow(
   };
 }
 
+const CONFIG_SELECT_COLUMNS =
+  "id, name, is_active, rating_type, rating_scale, question_title, question_description, collect_name, collect_class, enable_comment, require_comment, require_rating, popup_enabled, popup_title, popup_description, popup_position, popup_delay, popup_frequency, submit_label, success_message, appearance, created_at, updated_at";
+
+const DEFAULT_API_CONFIG_ID = "default-webpkl-config";
+const DEFAULT_API_CONFIG_TIMESTAMP = "2026-12-06T00:00:00.000Z";
+
+function buildDefaultRatingConfigRecord(): RatingConfigRecord {
+  return {
+    id: DEFAULT_API_CONFIG_ID,
+    ...DEFAULT_RATING_CONFIG_VALUES,
+    appearance: { ...DEFAULT_RATING_CONFIG_VALUES.appearance },
+    created_at: DEFAULT_API_CONFIG_TIMESTAMP,
+    updated_at: DEFAULT_API_CONFIG_TIMESTAMP,
+  };
+}
+
 /**
  * Mengambil konfigurasi utama rating dari Supabase PostgreSQL.
  * Mengembalikan null apabila belum ada konfigurasi yang pernah disimpan,
@@ -106,9 +125,7 @@ export async function getRatingConfig(): Promise<
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("rating_configs")
-      .select(
-        "id, name, is_active, rating_type, rating_scale, question_title, question_description, collect_name, collect_class, enable_comment, require_comment, require_rating, popup_enabled, popup_title, popup_description, popup_position, popup_delay, popup_frequency, submit_label, success_message, appearance, created_at, updated_at"
-      )
+      .select(CONFIG_SELECT_COLUMNS)
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
@@ -138,6 +155,8 @@ export async function getRatingConfig(): Promise<
 
 /**
  * Mengambil konfigurasi rating untuk kebutuhan backend API (menggunakan service_role).
+ * Menggunakan konfigurasi default apabila belum ada row tersimpan di rating_configs
+ * agar endpoint publik /api/v1/config tidak mengembalikan 404 sebelum admin menyimpan perubahan.
  * Hanya boleh dipanggil di Route Handler server.
  */
 export async function getActiveRatingConfigForApi(): Promise<
@@ -147,9 +166,7 @@ export async function getActiveRatingConfigForApi(): Promise<
     const supabase = createServiceClient();
     const { data, error } = await supabase
       .from("rating_configs")
-      .select(
-        "id, name, is_active, rating_type, rating_scale, question_title, question_description, collect_name, collect_class, enable_comment, require_comment, require_rating, popup_enabled, popup_title, popup_description, popup_position, popup_delay, popup_frequency, submit_label, success_message, appearance, created_at, updated_at"
-      )
+      .select(CONFIG_SELECT_COLUMNS)
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
@@ -159,7 +176,10 @@ export async function getActiveRatingConfigForApi(): Promise<
     }
 
     if (!data) {
-      return { ok: true, data: { config: null } };
+      return {
+        ok: true,
+        data: { config: buildDefaultRatingConfigRecord() },
+      };
     }
 
     return {
