@@ -51,6 +51,7 @@ import {
 } from "@/lib/format/date";
 import type { DataResult } from "@/lib/supabase/ratings";
 import type {
+  RatingCategoryFilter,
   RatingRecord,
   RatingsPageResult,
   RatingsQueryFilters,
@@ -66,6 +67,9 @@ function buildRatingsUrl(next: Partial<RatingsQueryFilters>): string {
 
   if (next.query) params.set("q", next.query);
   if (next.rating) params.set("rating", next.rating);
+  if (next.category && next.category !== "all") {
+    params.set("category", next.category);
+  }
   if (next.dateFrom) params.set("from", next.dateFrom);
   if (next.dateTo) params.set("to", next.dateTo);
   if (next.page && next.page > 1) params.set("page", String(next.page));
@@ -149,7 +153,11 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
   }
 
   const hasActiveFilters = Boolean(
-    filters.query || filters.rating || filters.dateFrom || filters.dateTo
+    filters.query ||
+      filters.rating ||
+      filters.category !== "all" ||
+      filters.dateFrom ||
+      filters.dateTo
   );
 
   if (!result.ok) {
@@ -178,8 +186,8 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
                 Daftar Rating Masuk
               </CardTitle>
               <CardDescription className="text-xs">
-                Menampilkan data rating aktual dengan pagination database dan
-                waktu Asia/Jakarta.
+                Menampilkan nilai Tampilan Web &amp; Performa Web terpisah
+                dengan pagination database dan waktu Asia/Jakarta.
               </CardDescription>
             </div>
 
@@ -199,7 +207,7 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
           <div className="grid gap-3 md:grid-cols-12 md:items-end">
             <form
               onSubmit={handleSearchSubmit}
-              className="space-y-1.5 md:col-span-5"
+              className="space-y-1.5 md:col-span-4"
             >
               <Label htmlFor="ratings-search" className="text-xs">
                 Cari Nama atau Kelas
@@ -233,8 +241,32 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
             </form>
 
             <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="category-filter" className="text-xs">
+                Aspek Nilai
+              </Label>
+              <Select
+                value={filters.category}
+                onValueChange={(value) =>
+                  navigateWithFilters({
+                    category: value as RatingCategoryFilter,
+                    page: 1,
+                  })
+                }
+              >
+                <SelectTrigger id="category-filter" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Semua Aspek</SelectItem>
+                  <SelectItem value="appearance">Tampilan Web</SelectItem>
+                  <SelectItem value="performance">Performa Web</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5 md:col-span-2">
               <Label htmlFor="rating-filter" className="text-xs">
-                Nilai Rating
+                Nilai Bintang
               </Label>
               <Select
                 value={filters.rating || "all"}
@@ -252,14 +284,14 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
                   <SelectItem value="all">Semua Nilai</SelectItem>
                   {ratingOptions.map((option) => (
                     <SelectItem key={option} value={String(option)}>
-                      Nilai {formatRatingScore(option)}
+                      {formatRatingScore(option)} Bintang
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 md:col-span-4">
+            <div className="grid grid-cols-2 gap-2 md:col-span-3">
               <div className="space-y-1.5">
                 <Label htmlFor="date-from" className="text-xs">
                   Dari Tanggal
@@ -327,7 +359,7 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
               }
               description={
                 hasActiveFilters
-                  ? "Coba ubah kata kunci pencarian, nilai rating, atau rentang tanggal untuk melihat data lainnya."
+                  ? "Coba ubah kata kunci pencarian, aspek penilaian, nilai bintang, atau rentang tanggal."
                   : "Data rating yang dikirim dari sumber integrasi akan tampil di tabel ini secara otomatis."
               }
               action={
@@ -352,7 +384,8 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
                     <TableRow>
                       <TableHead>Nama Pengguna</TableHead>
                       <TableHead>Kelas</TableHead>
-                      <TableHead>Nilai</TableHead>
+                      <TableHead>Tampilan Web</TableHead>
+                      <TableHead>Performa Web</TableHead>
                       <TableHead>Komentar</TableHead>
                       <TableHead>Sumber</TableHead>
                       <TableHead>Tanggal &amp; Waktu</TableHead>
@@ -362,16 +395,19 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
                   <TableBody>
                     {items.map((item) => (
                       <TableRow key={item.id}>
-                        <TableCell className="max-w-44 truncate font-medium text-foreground">
+                        <TableCell className="max-w-40 truncate font-medium text-foreground">
                           {item.name?.trim() || "Anonim"}
                         </TableCell>
-                        <TableCell className="max-w-32 truncate text-muted-foreground">
+                        <TableCell className="max-w-28 truncate text-muted-foreground">
                           {item.class?.trim() || "—"}
                         </TableCell>
                         <TableCell>
-                          <RatingBadge value={item.rating} />
+                          <RatingBadge value={item.website_appearance_rating} />
                         </TableCell>
-                        <TableCell className="max-w-64 truncate text-muted-foreground">
+                        <TableCell>
+                          <RatingBadge value={item.website_performance_rating} />
+                        </TableCell>
+                        <TableCell className="max-w-52 truncate text-muted-foreground">
                           {item.comment?.trim() ? item.comment : "—"}
                         </TableCell>
                         <TableCell>
@@ -417,7 +453,16 @@ export function RatingsManager({ result, filters }: RatingsManagerProps) {
                           {item.class?.trim() || "—"}
                         </p>
                       </div>
-                      <RatingBadge value={item.rating} className="shrink-0" />
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <RatingBadge
+                          label="Tampilan"
+                          value={item.website_appearance_rating}
+                        />
+                        <RatingBadge
+                          label="Performa"
+                          value={item.website_performance_rating}
+                        />
+                      </div>
                     </div>
 
                     <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">

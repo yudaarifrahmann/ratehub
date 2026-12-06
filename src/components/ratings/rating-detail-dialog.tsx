@@ -2,6 +2,7 @@
 
 import { CalendarClock, Globe, GraduationCap, MessageSquare, User } from "lucide-react";
 import { RatingBadge } from "@/components/ratings/rating-badge";
+import { Star3D } from "@/components/shared/star-3d";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -21,6 +22,24 @@ interface RatingDetailDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+function StarScoreRow({ label, score }: { label: string; score: number }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-3 py-2.5">
+      <div className="space-y-0.5">
+        <p className="text-xs font-medium text-foreground">{label}</p>
+        <p className="text-[11px] text-muted-foreground tabular-nums">
+          Skor {score} dari 5
+        </p>
+      </div>
+      <div className="flex items-center gap-1">
+        {[1, 2, 3, 4, 5].map((starVal) => (
+          <Star3D key={starVal} active={starVal <= score} size={20} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RatingDetailDialog({
   rating,
   open,
@@ -36,16 +55,27 @@ export function RatingDetailDialog({
         <DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
             <DialogTitle>Detail Rating</DialogTitle>
-            <RatingBadge value={rating.rating} />
+            <RatingBadge value={rating.rating} label="Rata-rata" />
           </div>
           <DialogDescription className="text-xs">
-            Informasi lengkap rating yang tersimpan di database RateHub.
+            Informasi lengkap rating Tampilan Web dan Performa Web di RateHub.
           </DialogDescription>
         </DialogHeader>
 
         <Separator />
 
         <div className="space-y-4">
+          <div className="space-y-2">
+            <StarScoreRow
+              label="Tampilan Web"
+              score={rating.website_appearance_rating}
+            />
+            <StarScoreRow
+              label="Performa Web"
+              score={rating.website_performance_rating}
+            />
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-lg border border-border bg-muted/30 p-3">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">

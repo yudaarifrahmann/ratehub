@@ -40,13 +40,27 @@ Ganti `<RATEHUB_BASE_URL>` dengan domain HTTPS produksi RateHub (mis. `https://r
     "updatedAt": "2026-12-06T08:00:00.000Z",
     "isActive": true,
     "question": {
-      "title": "Bagaimana pengalaman kamu menggunakan WebPKL?",
-      "description": "Masukan kamu membantu kami meningkatkan layanan WebPKL SMKN 1 Kawali."
+      "title": "Bagaimana pengalaman kamu di Tata Riksa K-One?",
+      "description": null
     },
     "rating": {
       "type": "stars",
       "scale": 5,
-      "required": true
+      "required": true,
+      "categories": [
+        {
+          "key": "website_appearance_rating",
+          "label": "Tampilan Web",
+          "scale": 5,
+          "required": true
+        },
+        {
+          "key": "website_performance_rating",
+          "label": "Performa Web",
+          "scale": 5,
+          "required": true
+        }
+      ]
     },
     "identity": {
       "collectName": true,
@@ -118,24 +132,23 @@ signature = hash_hmac("sha256", canonical_payload, RATEHUB_WEBPKL_API_SECRET)
   "source": "webpkl",
   "name": "Ahmad Fauzan",
   "class": "XII RPL 1",
-  "rating": 5,
+  "website_appearance_rating": 5,
+  "website_performance_rating": 4,
   "comment": "Aplikasi WebPKL sangat membantu pelaporan kegiatan."
 }
 ```
 
 **Aturan Validasi Payload di Server RateHub:**
 - `source`: Wajib bernilai `"webpkl"`.
-- `rating`: Wajib bilangan bulat (`integer`). Rentang mengikuti konfigurasi aktif di database:
-  - `stars` -> `1..5`
-  - `numeric` skala `5` -> `1..5`
-  - `numeric` skala `10` -> `1..10`
+- `website_appearance_rating`: Wajib bilangan bulat (`integer`) rentang `1..5`.
+- `website_performance_rating`: Wajib bilangan bulat (`integer`) rentang `1..5`.
 - `name`: Wajib (`2–100` karakter) jika `collect_name = true`. Opsional/`null` jika `collect_name = false`.
 - `class`: Wajib (`1–60` karakter) jika `collect_class = true`. Opsional/`null` jika `collect_class = false`.
 - `comment`:
   - Jika `enable_comment = false`: kolom komentar ditolak bila berisi teks (izinkan tidak dikirim/`null`).
   - Jika `enable_comment = true` dan `require_comment = true`: wajib diisi (`1–1000` karakter).
   - Jika `enable_comment = true` dan `require_comment = false`: boleh kosong/`null` atau maksimal `1000` karakter.
-- `id`, `created_at`, dan `config_snapshot` dibuat sepenuhnya oleh server/database dan tidak dapat ditentukan lewat payload.
+- `id`, `created_at`, `rating` (rata-rata gabungan), dan `config_snapshot` dibuat sepenuhnya oleh server/database dan tidak dapat ditentukan lewat payload.
 
 ### Contoh Response Berhasil (`201 Created`)
 
@@ -158,7 +171,7 @@ signature = hash_hmac("sha256", canonical_payload, RATEHUB_WEBPKL_API_SECRET)
   "error": {
     "code": "VALIDATION_ERROR",
     "fields": {
-      "rating": "Nilai rating harus berada dalam rentang 1 sampai 5."
+      "website_appearance_rating": "Rating Tampilan Web harus berada dalam rentang 1 sampai 5."
     }
   }
 }
@@ -235,7 +248,8 @@ class RateHubClient
     public function submitRating(
         ?string $userName,
         ?string $userClass,
-        int $rating,
+        int $appearanceRating,
+        int $performanceRating,
         ?string $comment = null
     ): Response {
         $baseUrl = config('services.ratehub.base_url');
@@ -250,7 +264,8 @@ class RateHubClient
             'source' => $source,
             'name' => $userName,
             'class' => $userClass,
-            'rating' => $rating,
+            'website_appearance_rating' => $appearanceRating,
+            'website_performance_rating' => $performanceRating,
             'comment' => $comment,
         ];
 
@@ -290,7 +305,8 @@ class FeedbackController extends Controller
     public function store(Request $request, RateHubClient $rateHub): JsonResponse
     {
         $validated = $request->validate([
-            'rating' => ['required', 'integer', 'min:1', 'max:10'],
+            'website_appearance_rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'website_performance_rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -302,7 +318,8 @@ class FeedbackController extends Controller
         $response = $rateHub->submitRating(
             userName: $userName,
             userClass: $userClass,
-            rating: (int) $validated['rating'],
+            appearanceRating: (int) $validated['website_appearance_rating'],
+            performanceRating: (int) $validated['website_performance_rating'],
             comment: $validated['comment'] ?? null,
         );
 

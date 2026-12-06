@@ -102,9 +102,23 @@ export async function GET(request: Request) {
         description: config.question_description,
       },
       rating: {
-        type: config.rating_type,
-        scale: config.rating_scale,
+        type: "stars",
+        scale: 5,
         required: config.require_rating,
+        categories: [
+          {
+            key: "website_appearance_rating",
+            label: "Tampilan Web",
+            scale: 5,
+            required: true,
+          },
+          {
+            key: "website_performance_rating",
+            label: "Performa Web",
+            scale: 5,
+            required: true,
+          },
+        ],
       },
       identity: {
         collectName: config.collect_name,

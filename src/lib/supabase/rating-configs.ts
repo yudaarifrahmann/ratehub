@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { normalizeAppearance } from "@/lib/rating-config/schema";
 import type { DataResult } from "./ratings";
 import { createClient } from "./server";
@@ -99,6 +100,8 @@ export function normalizeRatingConfigRow(
 export async function getRatingConfig(): Promise<
   DataResult<{ config: RatingConfigRecord | null }>
 > {
+  await io();
+
   try {
     const supabase = await createClient();
     const { data, error } = await supabase

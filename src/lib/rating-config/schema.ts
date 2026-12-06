@@ -99,11 +99,11 @@ export const ACCENT_COLOR_PRESETS: Array<{
   value: string;
   label: string;
 }> = [
-  { value: "#18181b", label: "Netral" },
-  { value: "#1e293b", label: "Slate" },
-  { value: "#1d4ed8", label: "Biru" },
-  { value: "#0f766e", label: "Teal" },
-  { value: "#b45309", label: "Amber" },
+  { value: "#2563eb", label: "Biru Cerah" },
+  { value: "#0d9488", label: "Teal" },
+  { value: "#d97706", label: "Amber" },
+  { value: "#4f46e5", label: "Indigo" },
+  { value: "#059669", label: "Emerald" },
 ];
 
 export const DEFAULT_RATING_CONFIG_VALUES: RatingConfigFormValues = {
@@ -111,26 +111,24 @@ export const DEFAULT_RATING_CONFIG_VALUES: RatingConfigFormValues = {
   is_active: true,
   rating_type: "stars",
   rating_scale: 5,
-  question_title: "Bagaimana pengalaman kamu menggunakan WebPKL?",
-  question_description:
-    "Masukan kamu membantu kami meningkatkan layanan WebPKL SMKN 1 Kawali.",
+  question_title: "Bagaimana pengalaman kamu di Tata Riksa K-One?",
+  question_description: null,
   collect_name: true,
   collect_class: true,
   enable_comment: true,
   require_comment: false,
   require_rating: true,
   popup_enabled: true,
-  popup_title: "Bagikan Penilaian Anda",
-  popup_description:
-    "Luangkan beberapa detik untuk menilai pengalaman menggunakan WebPKL.",
+  popup_title: "Bagaimana pengalaman kamu di Tata Riksa K-One?",
+  popup_description: null,
   popup_position: "bottom-right",
   popup_delay: 3,
   popup_frequency: "once_per_user",
-  submit_label: "Kirim Rating",
-  success_message: "Terima kasih! Penilaian Anda berhasil dikirim.",
+  submit_label: "Kirim Penilaian",
+  success_message: "Terima kasih! Penilaian kamu berhasil dikirim.",
   appearance: {
     theme: "system",
-    accentColor: "#18181b",
+    accentColor: "#2563eb",
     borderRadius: "rounded",
   },
 };
@@ -396,11 +394,15 @@ export function buildRatingConfigSnapshot(
   appliedAt: string = new Date().toISOString()
 ): RatingConfigSnapshot {
   return {
-    snapshot_version: 1,
+    snapshot_version: 2,
     config_id: config.id,
     name: config.name,
     rating_type: config.rating_type,
     rating_scale: config.rating_scale,
+    rating_categories: [
+      "website_appearance_rating",
+      "website_performance_rating",
+    ],
     question_title: config.question_title,
     question_description: config.question_description,
     collect_name: config.collect_name,

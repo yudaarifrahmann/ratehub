@@ -1,8 +1,9 @@
 -- =============================================================================
 -- RateHub Tahap 4: Tabel Konfigurasi Rating (public.rating_configs) & RLS
 -- =============================================================================
--- Jalankan SQL ini di Supabase Dashboard -> SQL Editor setelah 001 dan 002.
--- Untuk MVP, tabel ini dirancang menyimpan satu konfigurasi utama/aktif
+-- Jalankan SQL ini di Supabase Dashboard -> SQL Editor (urutan ke-3,
+-- setelah 20261206000001 dan 20261206000002).
+-- Untuk MVP, tabel ini menyimpan satu konfigurasi utama/aktif
 -- (dijamin oleh singleton_key = true) bagi integrasi awal WebPKL SMKN 1 Kawali.
 
 create extension if not exists pgcrypto;
@@ -48,6 +49,7 @@ create table if not exists public.rating_configs (
 create or replace function public.handle_rating_configs_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();

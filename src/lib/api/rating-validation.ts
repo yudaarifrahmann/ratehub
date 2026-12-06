@@ -5,6 +5,8 @@ export interface ValidatedRatingSubmission {
   source: IntegrationSource;
   name: string | null;
   class: string | null;
+  website_appearance_rating: number;
+  website_performance_rating: number;
   rating: number;
   comment: string | null;
 }
@@ -30,6 +32,35 @@ function sanitizeSingleLineText(value: string): string {
 
 function sanitizeMultilineText(value: string): string {
   return stripControlCharacters(value.replace(/\r\n/g, "\n"), true).trim();
+}
+
+function validateStarScore(
+  rawValue: unknown,
+  label: string
+): { ok: true; value: number } | { ok: false; error: string } {
+  if (rawValue === undefined || rawValue === null) {
+    return { ok: false, error: `Rating ${label} wajib diisi.` };
+  }
+
+  if (
+    typeof rawValue !== "number" ||
+    !Number.isFinite(rawValue) ||
+    !Number.isInteger(rawValue)
+  ) {
+    return {
+      ok: false,
+      error: `Rating ${label} harus berupa bilangan bulat 1 sampai 5.`,
+    };
+  }
+
+  if (rawValue < 1 || rawValue > 5) {
+    return {
+      ok: false,
+      error: `Rating ${label} harus berada dalam rentang 1 sampai 5.`,
+    };
+  }
+
+  return { ok: true, value: rawValue };
 }
 
 export function validateRatingSubmissionPayload(
@@ -60,22 +91,20 @@ export function validateRatingSubmissionPayload(
 
   const source = rawPayload.source;
 
-  // Validasi nilai rating berdasarkan tipe & skala konfigurasi di database
-  const maxScale = config.rating_type === "stars" ? 5 : config.rating_scale;
-  const rawRating = rawPayload.rating;
+  const appearanceCheck = validateStarScore(
+    rawPayload.website_appearance_rating,
+    "Tampilan Web"
+  );
+  if (!appearanceCheck.ok) {
+    fields.website_appearance_rating = appearanceCheck.error;
+  }
 
-  if (rawRating === undefined || rawRating === null) {
-    if (config.require_rating) {
-      fields.rating = "Nilai rating wajib diisi.";
-    }
-  } else if (
-    typeof rawRating !== "number" ||
-    !Number.isFinite(rawRating) ||
-    !Number.isInteger(rawRating)
-  ) {
-    fields.rating = "Nilai rating harus berupa bilangan bulat yang valid.";
-  } else if (rawRating < 1 || rawRating > maxScale) {
-    fields.rating = `Nilai rating harus berada dalam rentang 1 sampai ${maxScale}.`;
+  const performanceCheck = validateStarScore(
+    rawPayload.website_performance_rating,
+    "Performa Web"
+  );
+  if (!performanceCheck.ok) {
+    fields.website_performance_rating = performanceCheck.error;
   }
 
   // Validasi identitas nama pengguna
@@ -147,7 +176,11 @@ export function validateRatingSubmissionPayload(
     }
   }
 
-  if (Object.keys(fields).length > 0) {
+  if (
+    Object.keys(fields).length > 0 ||
+    !appearanceCheck.ok ||
+    !performanceCheck.ok
+  ) {
     return {
       ok: false,
       status: 422,
@@ -157,13 +190,19 @@ export function validateRatingSubmissionPayload(
     };
   }
 
+  const combinedRating = Number(
+    ((appearanceCheck.value + performanceCheck.value) / 2).toFixed(2)
+  );
+
   return {
     ok: true,
     data: {
       source,
       name: cleanName,
       class: cleanClass,
-      rating: rawRating as number,
+      website_appearance_rating: appearanceCheck.value,
+      website_performance_rating: performanceCheck.value,
+      rating: combinedRating,
       comment: cleanComment,
     },
   };

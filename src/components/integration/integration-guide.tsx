@@ -89,7 +89,8 @@ class RateHubController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'rating' => ['required', 'integer', 'min:1', 'max:10'],
+            'website_appearance_rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'website_performance_rating' => ['required', 'integer', 'min:1', 'max:5'],
             'comment' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -103,7 +104,8 @@ class RateHubController extends Controller
             'source' => $source,
             'name' => $user?->name,
             'class' => $user?->kelas?->name_kelas ?? $user?->kelas?->kelas ?? null,
-            'rating' => (int) $validated['rating'],
+            'website_appearance_rating' => (int) $validated['website_appearance_rating'],
+            'website_performance_rating' => (int) $validated['website_performance_rating'],
             'comment' => $validated['comment'] ?? null,
         ];
 
@@ -136,7 +138,11 @@ app.use(express.json());
 
 // Endpoint backend klien (dilindungi middleware session / auth internal)
 app.post("/api/ratehub/rating", requireAuthMiddleware, async (req, res) => {
-  const { rating, comment } = req.body ?? {};
+  const {
+    website_appearance_rating,
+    website_performance_rating,
+    comment,
+  } = req.body ?? {};
   const user = req.user; // Diambil dari session server terautentikasi
 
   const baseUrl = process.env.RATEHUB_API_URL.replace(/\\/+$/, "");
@@ -147,7 +153,8 @@ app.post("/api/ratehub/rating", requireAuthMiddleware, async (req, res) => {
     source,
     name: user.name,
     class: user.className ?? null,
-    rating: Number(rating),
+    website_appearance_rating: Number(website_appearance_rating),
+    website_performance_rating: Number(website_performance_rating),
     comment: comment ?? null,
   });
 
@@ -195,7 +202,8 @@ $payload = [
     'source' => $source,
     'name' => $_SESSION['user']['name'],
     'class' => $_SESSION['user']['class'] ?? null,
-    'rating' => (int) ($input['rating'] ?? 0),
+    'website_appearance_rating' => (int) ($input['website_appearance_rating'] ?? 0),
+    'website_performance_rating' => (int) ($input['website_performance_rating'] ?? 0),
     'comment' => $input['comment'] ?? null,
 ];
 
@@ -238,7 +246,7 @@ echo $responseBody ?: json_encode(['success' => false, 'message' => 'Upstream er
       step: "2",
       title: "Pengguna Mengisi Rating",
       detail:
-        "Pengguna hanya memilih nilai rating dan mengisi komentar opsional/wajib (tanpa input bebas nama atau kelas).",
+        "Pengguna memberi bintang 1–5 untuk Tampilan Web & Performa Web serta komentar opsional (tanpa input bebas nama atau kelas).",
     },
     {
       step: "3",

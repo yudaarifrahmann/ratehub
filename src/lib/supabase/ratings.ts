@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import {
   formatJakartaFullDate,
   formatJakartaShortDate,
@@ -10,6 +11,7 @@ import {
 import { createClient } from "./server";
 import type {
   DashboardStatistics,
+  RatingCategoryFilter,
   RatingRecord,
   RatingsPageResult,
   RatingsQueryFilters,
@@ -29,18 +31,42 @@ interface RawRatingRow {
   name: string | null;
   class: string | null;
   rating: number | string;
+  website_appearance_rating: number | null;
+  website_performance_rating: number | null;
   comment: string | null;
   source: string;
   config_snapshot: Record<string, unknown> | null;
   created_at: string;
 }
 
+function clampLegacyScore(value: number | string): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 1;
+  return Math.min(5, Math.max(1, Math.round(num)));
+}
+
 function normalizeRatingRow(row: RawRatingRow): RatingRecord {
+  const numericRating = Number(row.rating);
+  const appearanceRating =
+    typeof row.website_appearance_rating === "number" &&
+    Number.isFinite(row.website_appearance_rating)
+      ? row.website_appearance_rating
+      : clampLegacyScore(row.rating);
+  const performanceRating =
+    typeof row.website_performance_rating === "number" &&
+    Number.isFinite(row.website_performance_rating)
+      ? row.website_performance_rating
+      : clampLegacyScore(row.rating);
+
   return {
     id: row.id,
     name: row.name,
     class: row.class,
-    rating: Number(row.rating),
+    rating: Number.isFinite(numericRating)
+      ? numericRating
+      : Number(((appearanceRating + performanceRating) / 2).toFixed(2)),
+    website_appearance_rating: appearanceRating,
+    website_performance_rating: performanceRating,
     comment: row.comment,
     source: row.source,
     config_snapshot: row.config_snapshot,
@@ -52,25 +78,35 @@ function sanitizePostgrestSearch(input: string): string {
   return input.replace(/[,().%\\]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/**
- * Mengambil seluruh nilai rating secara bertahap per 1000 baris agar perhitungan
- * rata-rata tetap akurat ketika jumlah data melampaui batas default PostgREST.
- */
-async function fetchAverageRating(
+interface AverageRatingSummary {
+  averageRating: number | null;
+  averageAppearanceRating: number | null;
+  averagePerformanceRating: number | null;
+}
+
+async function fetchAverageRatings(
   totalRatings: number
-): Promise<number | null> {
+): Promise<AverageRatingSummary> {
   if (totalRatings === 0) {
-    return null;
+    return {
+      averageRating: null,
+      averageAppearanceRating: null,
+      averagePerformanceRating: null,
+    };
   }
 
   const supabase = await createClient();
-  let sum = 0;
-  let count = 0;
+  let sumOverall = 0;
+  let countOverall = 0;
+  let sumAppearance = 0;
+  let countAppearance = 0;
+  let sumPerformance = 0;
+  let countPerformance = 0;
 
   for (let offset = 0; offset < totalRatings; offset += BATCH_SIZE) {
     const { data, error } = await supabase
       .from("ratings")
-      .select("rating")
+      .select("rating, website_appearance_rating, website_performance_rating")
       .order("created_at", { ascending: false })
       .range(offset, offset + BATCH_SIZE - 1);
 
@@ -83,19 +119,46 @@ async function fetchAverageRating(
     }
 
     for (const row of data) {
-      const numericValue = Number(row.rating);
-      if (Number.isFinite(numericValue)) {
-        sum += numericValue;
-        count += 1;
+      const overallVal = Number(row.rating);
+      if (Number.isFinite(overallVal)) {
+        sumOverall += overallVal;
+        countOverall += 1;
+      }
+
+      const appearanceVal =
+        row.website_appearance_rating !== null &&
+        row.website_appearance_rating !== undefined
+          ? Number(row.website_appearance_rating)
+          : clampLegacyScore(row.rating);
+      if (Number.isFinite(appearanceVal)) {
+        sumAppearance += appearanceVal;
+        countAppearance += 1;
+      }
+
+      const performanceVal =
+        row.website_performance_rating !== null &&
+        row.website_performance_rating !== undefined
+          ? Number(row.website_performance_rating)
+          : clampLegacyScore(row.rating);
+      if (Number.isFinite(performanceVal)) {
+        sumPerformance += performanceVal;
+        countPerformance += 1;
       }
     }
   }
 
-  if (count === 0) {
-    return null;
-  }
-
-  return Number((sum / count).toFixed(2));
+  return {
+    averageRating:
+      countOverall > 0 ? Number((sumOverall / countOverall).toFixed(2)) : null,
+    averageAppearanceRating:
+      countAppearance > 0
+        ? Number((sumAppearance / countAppearance).toFixed(2))
+        : null,
+    averagePerformanceRating:
+      countPerformance > 0
+        ? Number((sumPerformance / countPerformance).toFixed(2))
+        : null,
+  };
 }
 
 async function fetchTrendPoints(
@@ -169,6 +232,8 @@ async function fetchTrendPoints(
 export async function getDashboardStatistics(): Promise<
   DataResult<DashboardStatistics>
 > {
+  await io();
+
   try {
     const supabase = await createClient();
     const todayKey = getJakartaDateKey(new Date());
@@ -190,7 +255,7 @@ export async function getDashboardStatistics(): Promise<
         supabase
           .from("ratings")
           .select(
-            "id, name, class, rating, comment, source, config_snapshot, created_at"
+            "id, name, class, rating, website_appearance_rating, website_performance_rating, comment, source, config_snapshot, created_at"
           )
           .order("created_at", { ascending: false })
           .limit(5),
@@ -203,7 +268,7 @@ export async function getDashboardStatistics(): Promise<
 
     const totalRatings = totalResult.count ?? 0;
     const todayRatings = todayResult.count ?? 0;
-    const averageRating = await fetchAverageRating(totalRatings);
+    const averages = await fetchAverageRatings(totalRatings);
     const recentRatings = (
       (recentResult.data ?? []) as RawRatingRow[]
     ).map(normalizeRatingRow);
@@ -212,7 +277,9 @@ export async function getDashboardStatistics(): Promise<
       ok: true,
       data: {
         totalRatings,
-        averageRating,
+        averageRating: averages.averageRating,
+        averageAppearanceRating: averages.averageAppearanceRating,
+        averagePerformanceRating: averages.averagePerformanceRating,
         todayRatings,
         recentRatings,
         trend: trendResult,
@@ -222,40 +289,15 @@ export async function getDashboardStatistics(): Promise<
     return {
       ok: false,
       errorMessage:
-        "Gagal memuat statistik rating dari database. Pastikan tabel ratings sudah tersedia dan dapat diakses.",
+        "Gagal memuat statistik rating dari database. Pastikan tabel ratings dan migration terbaru sudah tersedia.",
     };
-  }
-}
-
-async function fetchRatingFilterOptions(): Promise<number[]> {
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("ratings")
-      .select("rating")
-      .limit(500);
-
-    if (error || !data) {
-      return DEFAULT_RATING_SCALE;
-    }
-
-    const merged = new Set<number>(DEFAULT_RATING_SCALE);
-    for (const row of data) {
-      const value = Number(row.rating);
-      if (Number.isFinite(value) && value > 0) {
-        merged.add(value);
-      }
-    }
-
-    return Array.from(merged).sort((a, b) => b - a);
-  } catch {
-    return DEFAULT_RATING_SCALE;
   }
 }
 
 export function parseRatingsFilters(params: {
   q?: string;
   rating?: string;
+  category?: string;
   from?: string;
   to?: string;
   page?: string;
@@ -264,9 +306,17 @@ export function parseRatingsFilters(params: {
   const ratingRaw = typeof params.rating === "string" ? params.rating.trim() : "";
   const numericRating = Number(ratingRaw);
   const rating =
-    ratingRaw && Number.isFinite(numericRating) && numericRating > 0
+    ratingRaw &&
+    Number.isInteger(numericRating) &&
+    numericRating >= 1 &&
+    numericRating <= 5
       ? String(numericRating)
       : "";
+
+  const category: RatingCategoryFilter =
+    params.category === "appearance" || params.category === "performance"
+      ? params.category
+      : "all";
 
   const dateFrom = isValidDateKey(params.from) ? params.from : "";
   const dateTo = isValidDateKey(params.to) ? params.to : "";
@@ -276,6 +326,7 @@ export function parseRatingsFilters(params: {
   return {
     query,
     rating,
+    category,
     dateFrom,
     dateTo,
     page,
@@ -285,11 +336,13 @@ export function parseRatingsFilters(params: {
 
 /**
  * Mengambil data rating terpaginasi dari database Supabase beserta filter
- * pencarian nama/kelas, nilai rating, dan rentang tanggal Asia/Jakarta.
+ * pencarian nama/kelas, nilai rating per aspek, dan rentang tanggal Asia/Jakarta.
  */
 export async function getRatingsPageData(
   filters: RatingsQueryFilters
 ): Promise<DataResult<RatingsPageResult>> {
+  await io();
+
   try {
     const supabase = await createClient();
 
@@ -297,7 +350,7 @@ export async function getRatingsPageData(
       let q = supabase
         .from("ratings")
         .select(
-          "id, name, class, rating, comment, source, config_snapshot, created_at",
+          "id, name, class, rating, website_appearance_rating, website_performance_rating, comment, source, config_snapshot, created_at",
           { count: "exact" }
         );
 
@@ -307,7 +360,16 @@ export async function getRatingsPageData(
       }
 
       if (filters.rating) {
-        q = q.eq("rating", Number(filters.rating));
+        const numericScore = Number(filters.rating);
+        if (filters.category === "appearance") {
+          q = q.eq("website_appearance_rating", numericScore);
+        } else if (filters.category === "performance") {
+          q = q.eq("website_performance_rating", numericScore);
+        } else {
+          q = q.or(
+            `website_appearance_rating.eq.${numericScore},website_performance_rating.eq.${numericScore}`
+          );
+        }
       }
 
       if (filters.dateFrom) {
@@ -323,12 +385,9 @@ export async function getRatingsPageData(
 
     const offset = (filters.page - 1) * filters.pageSize;
 
-    const [pageQueryResult, ratingOptions] = await Promise.all([
-      buildFilteredQuery()
-        .order("created_at", { ascending: false })
-        .range(offset, offset + filters.pageSize - 1),
-      fetchRatingFilterOptions(),
-    ]);
+    const pageQueryResult = await buildFilteredQuery()
+      .order("created_at", { ascending: false })
+      .range(offset, offset + filters.pageSize - 1);
 
     if (pageQueryResult.error) {
       throw pageQueryResult.error;
@@ -361,14 +420,14 @@ export async function getRatingsPageData(
         totalPages,
         currentPage: safePage,
         pageSize: filters.pageSize,
-        ratingOptions,
+        ratingOptions: DEFAULT_RATING_SCALE,
       },
     };
   } catch {
     return {
       ok: false,
       errorMessage:
-        "Gagal mengambil daftar rating dari database. Pastikan koneksi Supabase dan tabel ratings sudah siap.",
+        "Gagal mengambil daftar rating dari database. Pastikan koneksi Supabase dan migration terbaru sudah siap.",
     };
   }
 }

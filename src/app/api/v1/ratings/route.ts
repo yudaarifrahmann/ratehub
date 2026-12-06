@@ -226,6 +226,8 @@ export async function POST(request: Request) {
         name: validation.data.name,
         class: validation.data.class,
         rating: validation.data.rating,
+        website_appearance_rating: validation.data.website_appearance_rating,
+        website_performance_rating: validation.data.website_performance_rating,
         comment: validation.data.comment,
         source: validation.data.source,
         config_snapshot: configSnapshot,

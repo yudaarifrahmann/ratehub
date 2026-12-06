@@ -57,8 +57,8 @@ RATEHUB_ALLOWED_ORIGINS=https://DOMAIN-APLIKASI-KLIEN
 Aplikasi klien membuat satu endpoint internal (misal `POST /api/ratehub/rating`) yang dilindungi middleware autentikasi dan proteksi CSRF:
 
 1. **Widget memuat konfigurasi**: `widget.js` memanggil `GET https://DOMAIN-RATEHUB/api/v1/config?source=webpkl`. Jika konfigurasi nonaktif/tidak tersedia, popup tidak ditampilkan.
-2. **Pengguna mengisi popup**: Pengguna memilih nilai rating (bintang 1–5 atau skala angka 1–5/1–10) serta mengisi komentar jika diaktifkan. Widget tidak menyediakan input bebas nama/kelas.
-3. **Browser mengirim ke backend klien**: `widget.js` mengirim `POST` ke `data-submit-url` (`credentials: "same-origin"`, header `X-CSRF-TOKEN` otomatis dibaca dari `<meta name="csrf-token">`) berisi `{ source, configId, rating, comment }`.
+2. **Pengguna mengisi popup**: Pengguna memberi bintang 3D 1–5 untuk **Tampilan Web** dan **Performa Web** serta mengisi komentar jika diaktifkan. Widget tidak menyediakan input bebas nama/kelas.
+3. **Browser mengirim ke backend klien**: `widget.js` mengirim `POST` ke `data-submit-url` (`credentials: "same-origin"`, header `X-CSRF-TOKEN` otomatis dibaca dari `<meta name="csrf-token">`) berisi `{ source, configId, website_appearance_rating, website_performance_rating, comment }`.
 4. **Backend klien memverifikasi & meneruskan**:
    - Memeriksa session login pengguna.
    - Mengambil `name` dan `class` dari database/session internal klien.

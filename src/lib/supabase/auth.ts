@@ -1,6 +1,6 @@
 import { cache } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { isSupabaseConfigured } from "./config";
 import { createClient } from "./server";
 import type { AdminProfile, AdminRole } from "./types";
@@ -22,8 +22,9 @@ function normalizeRole(role: string | null | undefined): AdminRole {
  * antara layout dan page dalam satu request hanya mengeksekusi query satu kali.
  */
 export const getAdminAuthStatus = cache(async (): Promise<AdminAuthResult> => {
+  await io();
+
   if (!isSupabaseConfigured()) {
-    await connection();
     return { status: "unconfigured" };
   }
 

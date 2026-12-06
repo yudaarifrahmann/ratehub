@@ -1,17 +1,14 @@
 -- =============================================================================
 -- RateHub Tahap 5: Penyesuaian Identitas Opsional Ratings & Anti-Replay Nonces
 -- =============================================================================
--- Jalankan SQL ini di Supabase Dashboard -> SQL Editor setelah 001, 002, dan 003.
--- 1. Mengizinkan kolom name dan class bernilai NULL pada public.ratings apabila
---    konfigurasi collect_name atau collect_class dinonaktifkan di Tahap 4.
--- 2. Menambahkan tabel internal public.api_request_nonces (RLS aktif tanpa policy
---    publik) untuk proteksi anti-replay request server-to-server lintas instance.
+-- Jalankan SQL ini di Supabase Dashboard -> SQL Editor (urutan ke-4,
+-- setelah 20261206000001, 20261206000002, dan 20261206000003).
 
 do $$
 declare
   c_name text;
 begin
-  -- Hapus constraint check lama pada kolom name & class di public.ratings jika ada
+  -- Hapus constraint check pada kolom name & class di public.ratings secara idempoten
   for c_name in
     select conname
     from pg_constraint
@@ -29,6 +26,10 @@ end $$;
 alter table public.ratings
   alter column name drop not null,
   alter column class drop not null;
+
+alter table public.ratings
+  drop constraint if exists ratings_name_non_empty_check,
+  drop constraint if exists ratings_class_non_empty_check;
 
 alter table public.ratings
   add constraint ratings_name_non_empty_check

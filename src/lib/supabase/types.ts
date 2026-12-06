@@ -22,6 +22,8 @@ export interface RatingRecord {
   name: string | null;
   class: string | null;
   rating: number;
+  website_appearance_rating: number;
+  website_performance_rating: number;
   comment: string | null;
   source: string;
   config_snapshot: Record<string, unknown> | null;
@@ -39,14 +41,19 @@ export interface RatingTrendPoint {
 export interface DashboardStatistics {
   totalRatings: number;
   averageRating: number | null;
+  averageAppearanceRating: number | null;
+  averagePerformanceRating: number | null;
   todayRatings: number;
   recentRatings: RatingRecord[];
   trend: RatingTrendPoint[];
 }
 
+export type RatingCategoryFilter = "all" | "appearance" | "performance";
+
 export interface RatingsQueryFilters {
   query: string;
   rating: string;
+  category: RatingCategoryFilter;
   dateFrom: string;
   dateTo: string;
   page: number;
@@ -114,6 +121,7 @@ export interface RatingConfigSnapshot {
   name: string;
   rating_type: RatingType;
   rating_scale: RatingScale;
+  rating_categories: string[];
   question_title: string;
   question_description: string | null;
   collect_name: boolean;

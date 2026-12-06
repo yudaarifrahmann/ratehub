@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 interface RatingsSearchParams {
   q?: string;
   rating?: string;
+  category?: string;
   from?: string;
   to?: string;
   page?: string;
@@ -36,7 +37,7 @@ async function ProtectedRatingsContent({
     <div className="space-y-6">
       <PageHeader
         title="Data Rating"
-        description="Lihat, cari, filter, dan periksa detail seluruh data rating yang diterima RateHub."
+        description="Lihat, cari, filter, dan periksa detail penilaian Tampilan Web serta Performa Web."
         badge={
           result.ok ? `${result.data.totalCount} Total` : undefined
         }

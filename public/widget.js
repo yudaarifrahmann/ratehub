@@ -24,8 +24,10 @@
     submitUrl: "",
     userId: "",
     csrfToken: "",
-    selectedRating: 0,
-    hoverRating: 0,
+    appearanceRating: 0,
+    appearanceHover: 0,
+    performanceRating: 0,
+    performanceHover: 0,
     commentValue: "",
     isSubmitting: false,
     isSuccess: false,
@@ -54,9 +56,14 @@
 
   function sanitizeHexColor(input) {
     if (typeof input === "string" && /^#[0-9a-fA-F]{6}$/.test(input.trim())) {
-      return input.trim();
+      var clean = input.trim().toLowerCase();
+      // Hindari warna aksen hitam/monokrom polos jika masih default lama
+      if (clean === "#18181b" || clean === "#000000") {
+        return "#2563eb";
+      }
+      return clean;
     }
-    return "#18181b";
+    return "#2563eb";
   }
 
   function getContrastColor(hex) {
@@ -66,7 +73,7 @@
     var g = parseInt(clean.slice(2, 4), 16);
     var b = parseInt(clean.slice(4, 6), 16);
     var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return lum > 0.62 ? "#18181b" : "#ffffff";
+    return lum > 0.65 ? "#18181b" : "#ffffff";
   }
 
   function storageGet(storage, key) {
@@ -81,7 +88,7 @@
     try {
       storage.setItem(key, value);
     } catch {
-      // Abaikan jika storage diblokir oleh kebijakan browser
+      // Abaikan jika storage diblokir
     }
   }
 
@@ -176,24 +183,97 @@
     return el;
   }
 
-  function createStarIcon(filled) {
+  function create3DStarSvg(active, isDark) {
+    var c = active
+      ? {
+          rim: "#b45309",
+          outline: "#b45309",
+          fTopLeft: "#fef08a",
+          fLeftTop: "#fde047",
+          fTopRight: "#facc15",
+          fLeftMid: "#facc15",
+          fRightTop: "#fbbf24",
+          fBottomLeft: "#f59e0b",
+          fRightMid: "#f59e0b",
+          fBottomMidL: "#d97706",
+          fBottomMidR: "#d97706",
+          fShadow: "#c26d06",
+          specular: "#fef9c3",
+        }
+      : isDark
+        ? {
+            rim: "#1e293b",
+            outline: "#475569",
+            fTopLeft: "#64748b",
+            fLeftTop: "#64748b",
+            fTopRight: "#475569",
+            fLeftMid: "#475569",
+            fRightTop: "#475569",
+            fBottomLeft: "#3f4c60",
+            fRightMid: "#3b475a",
+            fBottomMidL: "#334155",
+            fBottomMidR: "#2b3648",
+            fShadow: "#253041",
+            specular: "#94a3b8",
+          }
+        : {
+            rim: "#94a3b8",
+            outline: "#94a3b8",
+            fTopLeft: "#ffffff",
+            fLeftTop: "#f8fafc",
+            fTopRight: "#f1f5f9",
+            fLeftMid: "#e2e8f0",
+            fRightTop: "#e2e8f0",
+            fBottomLeft: "#dbe4ee",
+            fRightMid: "#cbd5e1",
+            fBottomMidL: "#cbd5e1",
+            fBottomMidR: "#bdc8d6",
+            fShadow: "#b0bdd0",
+            specular: "#ffffff",
+          };
+
+    var starPoints =
+      "14,2.3 16.82,9.62 24.65,10.04 18.56,14.98 20.58,22.56 14,18.3 7.42,22.56 9.44,14.98 3.35,10.04 11.18,9.62";
+
     return createSvgElement(
       "svg",
       {
-        viewBox: "0 0 24 24",
-        width: "18",
-        height: "18",
-        fill: filled ? "currentColor" : "none",
-        stroke: "currentColor",
-        "stroke-width": "2",
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
+        viewBox: "0 0 28 28",
+        width: "28",
+        height: "28",
+        class: "rh-star-svg",
         "aria-hidden": "true",
       },
       [
         createSvgElement("polygon", {
-          points:
-            "12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2",
+          points: starPoints,
+          transform: "translate(0, 2.3)",
+          fill: c.rim,
+        }),
+        createSvgElement("polygon", { points: "14,13 14,2.3 11.18,9.62", fill: c.fTopLeft }),
+        createSvgElement("polygon", { points: "14,13 3.35,10.04 11.18,9.62", fill: c.fLeftTop }),
+        createSvgElement("polygon", { points: "14,13 14,2.3 16.82,9.62", fill: c.fTopRight }),
+        createSvgElement("polygon", { points: "14,13 3.35,10.04 9.44,14.98", fill: c.fLeftMid }),
+        createSvgElement("polygon", { points: "14,13 24.65,10.04 16.82,9.62", fill: c.fRightTop }),
+        createSvgElement("polygon", { points: "14,13 7.42,22.56 9.44,14.98", fill: c.fBottomLeft }),
+        createSvgElement("polygon", { points: "14,13 24.65,10.04 18.56,14.98", fill: c.fRightMid }),
+        createSvgElement("polygon", { points: "14,13 7.42,22.56 14,18.3", fill: c.fBottomMidL }),
+        createSvgElement("polygon", { points: "14,13 20.58,22.56 18.56,14.98", fill: c.fBottomMidR }),
+        createSvgElement("polygon", { points: "14,13 20.58,22.56 14,18.3", fill: c.fShadow }),
+        createSvgElement("polygon", {
+          points: starPoints,
+          fill: "none",
+          stroke: c.outline,
+          "stroke-width": "0.9",
+          "stroke-linejoin": "round",
+        }),
+        createSvgElement("polyline", {
+          points: "3.9,10.2 11.2,9.65 14,2.8",
+          fill: "none",
+          stroke: c.specular,
+          "stroke-width": "0.95",
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
         }),
       ]
     );
@@ -204,8 +284,8 @@
       "svg",
       {
         viewBox: "0 0 24 24",
-        width: "16",
-        height: "16",
+        width: "15",
+        height: "15",
         fill: "none",
         stroke: "currentColor",
         "stroke-width": "2",
@@ -229,7 +309,7 @@
         height: "22",
         fill: "none",
         stroke: "currentColor",
-        "stroke-width": "2",
+        "stroke-width": "2.2",
         "stroke-linecap": "round",
         "stroke-linejoin": "round",
         "aria-hidden": "true",
@@ -251,31 +331,32 @@
     var isRounded =
       !config.appearance || config.appearance.borderRadius !== "normal";
 
-    var bg = isDark ? "#18181b" : "#ffffff";
-    var fg = isDark ? "#fafafa" : "#09090b";
-    var muted = isDark ? "#a1a1aa" : "#71717a";
-    var subBg = isDark ? "#27272a" : "#f4f4f5";
-    var border = isDark ? "#27272a" : "#e4e4e7";
-    var errBg = isDark ? "rgba(239,68,68,0.12)" : "#fef2f2";
+    var bg = isDark ? "#0f172a" : "#ffffff";
+    var fg = isDark ? "#f8fafc" : "#0f172a";
+    var muted = isDark ? "#94a3b8" : "#64748b";
+    var trayBg = isDark ? "#1e293b" : "#f8fafc";
+    var trayBorder = isDark ? "#334155" : "#e2e8f0";
+    var border = isDark ? "#1e293b" : "#e2e8f0";
+    var errBg = isDark ? "rgba(239,68,68,0.14)" : "#fef2f2";
     var errFg = isDark ? "#fca5a5" : "#b91c1c";
-    var errBorder = isDark ? "rgba(239,68,68,0.3)" : "#fecaca";
+    var errBorder = isDark ? "rgba(239,68,68,0.35)" : "#fecaca";
 
-    var cardRadius = isRounded ? "14px" : "8px";
-    var ctrlRadius = isRounded ? "8px" : "4px";
+    var cardRadius = isRounded ? "16px" : "10px";
+    var ctrlRadius = isRounded ? "10px" : "6px";
 
     return (
-      ":host{all:initial;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,sans-serif;color:" +
+      ":host{all:initial;font-family:var(--font-geist-sans,var(--font-sans,'Plus Jakarta Sans','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif));color:" +
       fg +
       ";}" +
       "*,*::before,*::after{box-sizing:border-box;}" +
-      ".rh-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,0.42);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity 200ms ease;}" +
+      ".rh-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,0.42);display:flex;align-items:center;justify-content:center;padding:14px;opacity:0;transition:opacity 200ms ease;}" +
       ".rh-backdrop.rh-open{opacity:1;}" +
-      ".rh-floating{position:fixed;z-index:2147483000;bottom:20px;width:360px;max-width:calc(100vw - 24px);opacity:0;transform:translateY(10px);transition:opacity 200ms ease,transform 200ms ease;}" +
+      ".rh-floating{position:fixed;z-index:2147483000;bottom:18px;width:332px;max-width:calc(100vw - 24px);opacity:0;transform:translateY(10px);transition:opacity 200ms ease,transform 200ms ease;}" +
       ".rh-floating.rh-open{opacity:1;transform:translateY(0);}" +
-      ".rh-pos-bottom-right{right:20px;}" +
-      ".rh-pos-bottom-left{left:20px;}" +
+      ".rh-pos-bottom-right{right:18px;}" +
+      ".rh-pos-bottom-left{left:18px;}" +
       "@media(max-width:480px){.rh-floating{left:12px;right:12px;bottom:12px;width:auto;max-width:none;}}" +
-      ".rh-card{width:100%;max-width:390px;background:" +
+      ".rh-card{width:100%;max-width:348px;background:" +
       bg +
       ";color:" +
       fg +
@@ -283,80 +364,65 @@
       border +
       ";border-radius:" +
       cardRadius +
-      ";box-shadow:0 16px 40px -12px rgba(0,0,0,0.22);overflow:hidden;}" +
+      ";box-shadow:0 18px 40px -14px rgba(15,23,42,0.22),0 4px 12px rgba(15,23,42,0.08);overflow:hidden;}" +
       ".rh-backdrop .rh-card{transform:scale(0.97);transition:transform 200ms ease;}" +
       ".rh-backdrop.rh-open .rh-card{transform:scale(1);}" +
-      ".rh-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 16px 12px;border-bottom:1px solid " +
-      border +
+      ".rh-accent-bar{height:4px;width:100%;background:" +
+      accent +
       ";}" +
-      ".rh-kicker{margin:0;font-size:11px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:" +
-      muted +
+      ".rh-inner{padding:14px 16px 16px;}" +
+      ".rh-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;}" +
+      ".rh-title{margin:0;font-size:15px;font-weight:700;line-height:1.35;letter-spacing:-0.01em;color:" +
+      fg +
       ";}" +
-      ".rh-popup-desc{margin:4px 0 0;font-size:12px;line-height:1.45;color:" +
-      muted +
-      ";}" +
-      ".rh-close{flex-shrink:0;width:28px;height:28px;border:1px solid transparent;border-radius:" +
+      ".rh-close{flex-shrink:0;width:26px;height:26px;margin-top:-2px;margin-right:-4px;border:1px solid transparent;border-radius:" +
       ctrlRadius +
       ";background:transparent;color:" +
       muted +
-      ";display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}" +
+      ";display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:background-color 140ms ease,color 140ms ease;}" +
       ".rh-close:hover{background:" +
-      subBg +
+      trayBg +
       ";color:" +
       fg +
       ";}" +
-      ".rh-close:focus-visible,.rh-rate-btn:focus-visible,.rh-textarea:focus-visible,.rh-submit:focus-visible{outline:2px solid " +
+      ".rh-close:focus-visible,.rh-star-btn:focus-visible,.rh-textarea:focus-visible,.rh-submit:focus-visible,.rh-done-btn:focus-visible{outline:2px solid " +
       accent +
       ";outline-offset:2px;}" +
-      ".rh-body{padding:16px;display:flex;flex-direction:column;gap:14px;}" +
-      ".rh-question{margin:0;font-size:14px;font-weight:600;line-height:1.4;color:" +
-      fg +
-      ";}" +
-      ".rh-question-desc{margin:4px 0 0;font-size:12px;line-height:1.5;color:" +
+      ".rh-form{display:flex;flex-direction:column;gap:10px;}" +
+      ".rh-cat{display:flex;flex-direction:column;gap:5px;}" +
+      ".rh-cat-label{margin:0;font-size:12px;font-weight:500;font-style:italic;color:" +
       muted +
       ";}" +
-      ".rh-rate-head{display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-bottom:8px;}" +
-      ".rh-rate-label{font-weight:500;}" +
-      ".rh-rate-value{color:" +
-      muted +
-      ";font-variant-numeric:tabular-nums;}" +
-      ".rh-stars{display:flex;align-items:center;gap:8px;}" +
-      ".rh-nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}" +
-      ".rh-rate-btn{height:38px;border:1px solid " +
-      border +
-      ";border-radius:" +
+      ".rh-star-tray{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px 8px;border-radius:" +
       ctrlRadius +
       ";background:" +
-      subBg +
-      ";color:" +
-      muted +
-      ";display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 140ms ease,color 140ms ease,border-color 140ms ease;padding:0;}" +
-      ".rh-stars .rh-rate-btn{width:40px;flex:1;}" +
-      ".rh-rate-btn:hover{border-color:" +
-      accent +
-      ";color:" +
+      trayBg +
+      ";border:1px solid " +
+      trayBorder +
+      ";}" +
+      ".rh-star-btn{flex:1;height:38px;min-width:40px;border:none;background:transparent;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;border-radius:8px;transition:transform 140ms cubic-bezier(0.22,1,0.36,1);-webkit-tap-highlight-color:transparent;}" +
+      ".rh-star-btn:hover{transform:translateY(-2px) scale(1.1);}" +
+      ".rh-star-btn:active{transform:translateY(1px) scale(0.94);}" +
+      ".rh-star-btn.rh-pop{animation:rh-star-pop 280ms cubic-bezier(0.22,1,0.36,1);}" +
+      "@keyframes rh-star-pop{0%{transform:scale(1);}45%{transform:translateY(-3px) scale(1.22);}75%{transform:scale(0.95);}100%{transform:scale(1);}}" +
+      ".rh-star-svg{display:block;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(15,23,42,0.12));}" +
+      ".rh-star-btn.rh-star-on .rh-star-svg{filter:drop-shadow(0 3px 5px rgba(217,119,6,0.28));}" +
+      ".rh-comment-wrap{display:flex;flex-direction:column;gap:5px;margin-top:2px;}" +
+      ".rh-comment-label{font-size:12px;font-weight:600;color:" +
       fg +
       ";}" +
-      ".rh-rate-btn.rh-active{background:" +
-      accent +
-      ";color:" +
-      accentFg +
-      ";border-color:" +
-      accent +
-      ";}" +
-      ".rh-label{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:500;margin-bottom:6px;}" +
-      ".rh-label-sub{font-weight:400;color:" +
+      ".rh-comment-opt{font-weight:400;color:" +
       muted +
       ";}" +
-      ".rh-textarea{width:100%;min-height:74px;resize:vertical;border:1px solid " +
-      border +
+      ".rh-textarea{width:100%;min-height:62px;max-height:110px;resize:vertical;border:1px solid " +
+      trayBorder +
       ";border-radius:" +
       ctrlRadius +
       ";background:" +
       bg +
       ";color:" +
       fg +
-      ";padding:8px 10px;font-family:inherit;font-size:13px;line-height:1.45;}" +
+      ";padding:8px 10px;font-family:inherit;font-size:12.5px;line-height:1.45;}" +
       ".rh-textarea::placeholder{color:" +
       muted +
       ";}" +
@@ -368,19 +434,20 @@
       errFg +
       ";border-radius:" +
       ctrlRadius +
-      ";padding:8px 10px;font-size:12px;line-height:1.4;}" +
-      ".rh-submit{width:100%;height:36px;border:none;border-radius:" +
+      ";padding:7px 10px;font-size:12px;line-height:1.4;}" +
+      ".rh-submit{width:100%;height:36px;margin-top:2px;border:none;border-radius:" +
       ctrlRadius +
       ";background:" +
       accent +
       ";color:" +
       accentFg +
-      ";font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:opacity 150ms ease;}" +
-      ".rh-submit:hover:not(:disabled){opacity:0.9;}" +
-      ".rh-submit:disabled{opacity:0.6;cursor:not-allowed;}" +
+      ";font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 2px 6px rgba(15,23,42,0.14);transition:opacity 140ms ease,transform 120ms ease;}" +
+      ".rh-submit:hover:not(:disabled){opacity:0.92;}" +
+      ".rh-submit:active:not(:disabled){transform:translateY(1px);}" +
+      ".rh-submit:disabled{opacity:0.65;cursor:not-allowed;}" +
       ".rh-spinner{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:9999px;animation:rh-spin 700ms linear infinite;}" +
       "@keyframes rh-spin{to{transform:rotate(360deg);}}" +
-      ".rh-success{padding:24px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;}" +
+      ".rh-success{padding:14px 8px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;}" +
       ".rh-success-icon{width:42px;height:42px;border-radius:" +
       ctrlRadius +
       ";background:" +
@@ -388,15 +455,15 @@
       ";color:" +
       accentFg +
       ";display:inline-flex;align-items:center;justify-content:center;}" +
-      ".rh-success-msg{margin:0;font-size:14px;font-weight:500;line-height:1.45;color:" +
+      ".rh-success-msg{margin:0;font-size:13.5px;font-weight:500;line-height:1.45;color:" +
       fg +
       ";}" +
-      ".rh-done-btn{margin-top:4px;height:32px;padding:0 14px;border:1px solid " +
-      border +
+      ".rh-done-btn{margin-top:2px;height:32px;padding:0 14px;border:1px solid " +
+      trayBorder +
       ";border-radius:" +
       ctrlRadius +
       ";background:" +
-      subBg +
+      trayBg +
       ";color:" +
       fg +
       ";font-family:inherit;font-size:12px;font-weight:500;cursor:pointer;}"
@@ -490,14 +557,93 @@
     }
   }
 
+  function buildStarCategoryRow(options) {
+    var wrap = document.createElement("div");
+    wrap.className = "rh-cat";
+
+    var label = document.createElement("p");
+    label.className = "rh-cat-label";
+    label.textContent = options.label;
+    wrap.appendChild(label);
+
+    var tray = document.createElement("div");
+    tray.className = "rh-star-tray";
+    tray.setAttribute("role", "group");
+    tray.setAttribute("aria-label", options.ariaLabel);
+
+    var buttons = [];
+
+    function syncVisuals(popStarVal) {
+      var activeVal = options.getHover() || options.getValue();
+      buttons.forEach(function (entry) {
+        var active = entry.val <= activeVal;
+        if (active) {
+          entry.btn.classList.add("rh-star-on");
+        } else {
+          entry.btn.classList.remove("rh-star-on");
+        }
+        entry.btn.setAttribute(
+          "aria-pressed",
+          entry.val === options.getValue() ? "true" : "false"
+        );
+        while (entry.btn.firstChild) {
+          entry.btn.removeChild(entry.btn.firstChild);
+        }
+        entry.btn.appendChild(create3DStarSvg(active, options.isDark));
+
+        if (popStarVal && entry.val === popStarVal) {
+          entry.btn.classList.remove("rh-pop");
+          void entry.btn.offsetWidth;
+          entry.btn.classList.add("rh-pop");
+        }
+      });
+    }
+
+    for (var i = 1; i <= 5; i++) {
+      (function (val) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rh-star-btn";
+        btn.setAttribute(
+          "aria-label",
+          options.ariaLabel + " " + val + " bintang"
+        );
+        btn.appendChild(create3DStarSvg(false, options.isDark));
+
+        btn.addEventListener("mouseenter", function () {
+          options.setHover(val);
+          syncVisuals(0);
+        });
+        btn.addEventListener("mouseleave", function () {
+          options.setHover(0);
+          syncVisuals(0);
+        });
+        btn.addEventListener("click", function () {
+          options.setValue(val);
+          options.setHover(0);
+          state.errorMessage = "";
+          syncVisuals(val);
+          var errBox = state.shadow && state.shadow.querySelector("[data-rh-err]");
+          if (errBox && errBox.parentNode) {
+            errBox.parentNode.removeChild(errBox);
+          }
+        });
+
+        buttons.push({ val: val, btn: btn });
+        tray.appendChild(btn);
+      })(i);
+    }
+
+    syncVisuals(0);
+    wrap.appendChild(tray);
+    return wrap;
+  }
+
   function renderWidgetContent() {
     if (!state.shadow || !state.config) return;
     var config = state.config;
-    var scale =
-      config.rating && config.rating.type === "numeric" && config.rating.scale === 10
-        ? 10
-        : 5;
-    var isStars = !config.rating || config.rating.type !== "numeric";
+    var isDark =
+      resolveTheme(config.appearance && config.appearance.theme) === "dark";
     var commentEnabled = Boolean(config.comment && config.comment.enabled);
     var commentRequired =
       commentEnabled && Boolean(config.comment && config.comment.required);
@@ -509,25 +655,23 @@
       container.removeChild(container.firstChild);
     }
 
-    // Header
-    var header = document.createElement("div");
-    header.className = "rh-header";
+    var accentBar = document.createElement("div");
+    accentBar.className = "rh-accent-bar";
+    container.appendChild(accentBar);
 
-    var headerText = document.createElement("div");
-    var kicker = document.createElement("p");
-    kicker.className = "rh-kicker";
-    kicker.id = "rh-dialog-title";
-    kicker.textContent =
-      (config.popup && config.popup.title) || "Berikan Penilaian";
-    headerText.appendChild(kicker);
+    var inner = document.createElement("div");
+    inner.className = "rh-inner";
 
-    if (config.popup && config.popup.description) {
-      var pDesc = document.createElement("p");
-      pDesc.className = "rh-popup-desc";
-      pDesc.id = "rh-dialog-desc";
-      pDesc.textContent = config.popup.description;
-      headerText.appendChild(pDesc);
-    }
+    // Header Ringkas: Judul Pertanyaan + Tombol Tutup
+    var head = document.createElement("div");
+    head.className = "rh-head";
+
+    var titleEl = document.createElement("h2");
+    titleEl.className = "rh-title";
+    titleEl.id = "rh-dialog-title";
+    titleEl.textContent =
+      (config.question && config.question.title) ||
+      "Bagaimana pengalaman kamu di Tata Riksa K-One?";
 
     var closeBtn = document.createElement("button");
     closeBtn.type = "button";
@@ -538,11 +682,10 @@
       closePopup(!state.isSuccess);
     });
 
-    header.appendChild(headerText);
-    header.appendChild(closeBtn);
-    container.appendChild(header);
+    head.appendChild(titleEl);
+    head.appendChild(closeBtn);
+    inner.appendChild(head);
 
-    // Success State
     if (state.isSuccess) {
       var successWrap = document.createElement("div");
       successWrap.className = "rh-success";
@@ -555,7 +698,7 @@
       msg.className = "rh-success-msg";
       msg.textContent =
         (config.popup && config.popup.successMessage) ||
-        "Terima kasih! Penilaian Anda berhasil dikirim.";
+        "Terima kasih! Penilaian kamu berhasil dikirim.";
 
       var doneBtn = document.createElement("button");
       doneBtn.type = "button";
@@ -568,148 +711,76 @@
       successWrap.appendChild(iconBox);
       successWrap.appendChild(msg);
       successWrap.appendChild(doneBtn);
-      container.appendChild(successWrap);
+      inner.appendChild(successWrap);
+      container.appendChild(inner);
       return;
     }
 
-    // Body Form
     var form = document.createElement("form");
-    form.className = "rh-body";
+    form.className = "rh-form";
     form.noValidate = true;
 
-    var qBlock = document.createElement("div");
-    var qTitle = document.createElement("p");
-    qTitle.className = "rh-question";
-    qTitle.textContent =
-      (config.question && config.question.title) ||
-      "Bagaimana pengalaman Anda?";
-    qBlock.appendChild(qTitle);
+    form.appendChild(
+      buildStarCategoryRow({
+        label: "Tampilan Web :",
+        ariaLabel: "Rating Tampilan Web",
+        isDark: isDark,
+        getValue: function () {
+          return state.appearanceRating;
+        },
+        setValue: function (v) {
+          state.appearanceRating = v;
+        },
+        getHover: function () {
+          return state.appearanceHover;
+        },
+        setHover: function (v) {
+          state.appearanceHover = v;
+        },
+      })
+    );
 
-    if (config.question && config.question.description) {
-      var qDesc = document.createElement("p");
-      qDesc.className = "rh-question-desc";
-      qDesc.textContent = config.question.description;
-      qBlock.appendChild(qDesc);
-    }
-    form.appendChild(qBlock);
+    form.appendChild(
+      buildStarCategoryRow({
+        label: "Performa Web :",
+        ariaLabel: "Rating Performa Web",
+        isDark: isDark,
+        getValue: function () {
+          return state.performanceRating;
+        },
+        setValue: function (v) {
+          state.performanceRating = v;
+        },
+        getHover: function () {
+          return state.performanceHover;
+        },
+        setHover: function (v) {
+          state.performanceHover = v;
+        },
+      })
+    );
 
-    // Rating Selector
-    var rateBlock = document.createElement("div");
-    var rateHead = document.createElement("div");
-    rateHead.className = "rh-rate-head";
-
-    var rateLabel = document.createElement("span");
-    rateLabel.className = "rh-rate-label";
-    rateLabel.textContent = "Penilaian (Wajib)";
-
-    var rateValue = document.createElement("span");
-    rateValue.className = "rh-rate-value";
-    var displayVal = state.hoverRating || state.selectedRating;
-    rateValue.textContent = displayVal > 0 ? displayVal + " / " + scale : "Pilih nilai";
-
-    rateHead.appendChild(rateLabel);
-    rateHead.appendChild(rateValue);
-    rateBlock.appendChild(rateHead);
-
-    var rateGrid = document.createElement("div");
-    rateGrid.className = isStars ? "rh-stars" : "rh-nums";
-    rateGrid.setAttribute("role", "group");
-    rateGrid.setAttribute("aria-label", "Pilih nilai rating");
-
-    var buttons = [];
-
-    function syncRatingVisuals() {
-      var activeVal = state.hoverRating || state.selectedRating;
-      rateValue.textContent =
-        activeVal > 0 ? activeVal + " / " + scale : "Pilih nilai";
-      buttons.forEach(function (entry) {
-        var active = isStars
-          ? entry.val <= activeVal
-          : entry.val === state.selectedRating || entry.val === state.hoverRating;
-        if (active) {
-          entry.btn.classList.add("rh-active");
-        } else {
-          entry.btn.classList.remove("rh-active");
-        }
-        entry.btn.setAttribute(
-          "aria-pressed",
-          entry.val === state.selectedRating ? "true" : "false"
-        );
-        if (isStars) {
-          while (entry.btn.firstChild) {
-            entry.btn.removeChild(entry.btn.firstChild);
-          }
-          entry.btn.appendChild(createStarIcon(entry.val <= activeVal));
-        }
-      });
-    }
-
-    for (var i = 1; i <= scale; i++) {
-      (function (val) {
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "rh-rate-btn";
-        btn.setAttribute(
-          "aria-label",
-          isStars ? "Beri " + val + " bintang" : "Beri nilai " + val
-        );
-
-        if (isStars) {
-          btn.appendChild(createStarIcon(false));
-        } else {
-          btn.textContent = String(val);
-        }
-
-        btn.addEventListener("mouseenter", function () {
-          state.hoverRating = val;
-          syncRatingVisuals();
-        });
-        btn.addEventListener("mouseleave", function () {
-          state.hoverRating = 0;
-          syncRatingVisuals();
-        });
-        btn.addEventListener("click", function () {
-          state.selectedRating = val;
-          state.hoverRating = 0;
-          state.errorMessage = "";
-          syncRatingVisuals();
-          var errBox = state.shadow && state.shadow.querySelector("[data-rh-err]");
-          if (errBox && errBox.parentNode) {
-            errBox.parentNode.removeChild(errBox);
-          }
-        });
-
-        buttons.push({ val: val, btn: btn });
-        rateGrid.appendChild(btn);
-      })(i);
-    }
-
-    syncRatingVisuals();
-    rateBlock.appendChild(rateGrid);
-    form.appendChild(rateBlock);
-
-    // Optional / Required Comment
-    var commentTextarea = null;
     if (commentEnabled) {
       var commentWrap = document.createElement("div");
+      commentWrap.className = "rh-comment-wrap";
+
       var commentLabel = document.createElement("label");
-      commentLabel.className = "rh-label";
+      commentLabel.className = "rh-comment-label";
       commentLabel.setAttribute("for", "rh-comment-input");
 
-      var cTitle = document.createElement("span");
-      cTitle.textContent = "Komentar";
-      var cReq = document.createElement("span");
-      cReq.className = "rh-label-sub";
-      cReq.textContent = commentRequired ? "Wajib" : "Opsional";
+      var boldText = document.createTextNode("Komentar ");
+      var optSpan = document.createElement("span");
+      optSpan.className = "rh-comment-opt";
+      optSpan.textContent = commentRequired ? "(wajib)" : "(opsional)";
 
-      commentLabel.appendChild(cTitle);
-      commentLabel.appendChild(cReq);
+      commentLabel.appendChild(boldText);
+      commentLabel.appendChild(optSpan);
 
-      commentTextarea = document.createElement("textarea");
+      var commentTextarea = document.createElement("textarea");
       commentTextarea.id = "rh-comment-input";
       commentTextarea.className = "rh-textarea";
       commentTextarea.maxLength = 1000;
-      commentTextarea.placeholder = "Tulis masukan Anda di sini...";
+      commentTextarea.placeholder = "Tulis komentar kamu di sini...";
       commentTextarea.value = state.commentValue;
       commentTextarea.disabled = state.isSubmitting;
       commentTextarea.addEventListener("input", function (ev) {
@@ -721,7 +792,6 @@
       form.appendChild(commentWrap);
     }
 
-    // Error Banner
     if (state.errorMessage) {
       var errEl = document.createElement("div");
       errEl.className = "rh-error";
@@ -731,7 +801,6 @@
       form.appendChild(errEl);
     }
 
-    // Submit Button
     var submitBtn = document.createElement("button");
     submitBtn.type = "submit";
     submitBtn.className = "rh-submit";
@@ -746,7 +815,7 @@
       submitBtn.appendChild(loadingTxt);
     } else {
       submitBtn.textContent =
-        (config.popup && config.popup.submitLabel) || "Kirim Rating";
+        (config.popup && config.popup.submitLabel) || "Kirim Penilaian";
     }
 
     form.appendChild(submitBtn);
@@ -755,8 +824,16 @@
       ev.preventDefault();
       if (state.isSubmitting) return;
 
-      if (!state.selectedRating || state.selectedRating < 1 || state.selectedRating > scale) {
-        state.errorMessage = "Silakan pilih nilai rating terlebih dahulu.";
+      if (
+        !state.appearanceRating ||
+        state.appearanceRating < 1 ||
+        state.appearanceRating > 5 ||
+        !state.performanceRating ||
+        state.performanceRating < 1 ||
+        state.performanceRating > 5
+      ) {
+        state.errorMessage =
+          "Silakan berikan bintang untuk Tampilan Web dan Performa Web.";
         renderWidgetContent();
         return;
       }
@@ -775,8 +852,10 @@
       var payload = {
         source: state.clientId,
         configId: config.configId,
-        rating: state.selectedRating,
-        comment: commentEnabled && trimmedComment.length > 0 ? trimmedComment : null,
+        website_appearance_rating: state.appearanceRating,
+        website_performance_rating: state.performanceRating,
+        comment:
+          commentEnabled && trimmedComment.length > 0 ? trimmedComment : null,
       };
 
       try {
@@ -788,12 +867,13 @@
       } catch (err) {
         state.isSubmitting = false;
         state.errorMessage =
-          (err && err.message) || "Terjadi kesalahan saat mengirim rating.";
+          (err && err.message) || "Terjadi kesalahan saat mengirim penilaian.";
         renderWidgetContent();
       }
     });
 
-    container.appendChild(form);
+    inner.appendChild(form);
+    container.appendChild(inner);
   }
 
   function mountPopup() {
@@ -812,7 +892,8 @@
     styleEl.textContent = buildStyles(state.config);
     shadow.appendChild(styleEl);
 
-    var position = (state.config.popup && state.config.popup.position) || "bottom-right";
+    var position =
+      (state.config.popup && state.config.popup.position) || "bottom-right";
     var wrapper = document.createElement("div");
     wrapper.setAttribute("data-rh-wrapper", "1");
 
@@ -830,9 +911,6 @@
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", position === "center" ? "true" : "false");
     card.setAttribute("aria-labelledby", "rh-dialog-title");
-    if (state.config.popup && state.config.popup.description) {
-      card.setAttribute("aria-describedby", "rh-dialog-desc");
-    }
 
     wrapper.appendChild(card);
     shadow.appendChild(wrapper);
@@ -959,6 +1037,7 @@
     },
     destroy: function () {
       state.destroyed = true;
+      state.initialized = false;
       if (state.timerId) {
         window.clearTimeout(state.timerId);
       }

@@ -1,9 +1,8 @@
 -- =============================================================================
 -- RateHub Tahap 3: Tabel Ratings & Kebijakan RLS
 -- =============================================================================
--- Jalankan SQL ini di Supabase Dashboard -> SQL Editor setelah 001_create_admin_users.sql.
--- Tabel ini menyimpan data rating yang masuk dari website eksternal (tahap awal: 'webpkl')
--- dan siap menampung snapshot konfigurasi rating pada Tahap 4.
+-- Jalankan SQL ini di Supabase Dashboard -> SQL Editor (urutan ke-2,
+-- setelah 20261206000001_create_admin_users.sql).
 
 create extension if not exists pgcrypto;
 
@@ -33,8 +32,7 @@ alter table public.ratings enable row level security;
 
 -- Hanya administrator yang terdaftar dan berstatus aktif (is_active = true)
 -- di public.admin_users yang diperbolehkan membaca data rating.
--- Tidak ada akses SELECT untuk anon maupun user biasa.
--- Policy INSERT publik belum dibuat pada Tahap 3 (akan dirancang pada tahap API penerimaan rating).
+-- Tidak ada akses SELECT/INSERT/UPDATE/DELETE untuk anon maupun pengguna umum.
 drop policy if exists "Active admins can view ratings" on public.ratings;
 
 create policy "Active admins can view ratings"

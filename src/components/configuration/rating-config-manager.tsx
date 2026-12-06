@@ -315,7 +315,7 @@ export function RatingConfigManager({ result }: RatingConfigManagerProps) {
                   onChange={(event) =>
                     updateField("question_title", event.target.value)
                   }
-                  placeholder="Bagaimana pengalaman kamu menggunakan WebPKL?"
+                  placeholder="Bagaimana pengalaman kamu di Tata Riksa K-One?"
                   aria-invalid={Boolean(fieldErrors.question_title)}
                 />
                 {fieldErrors.question_title ? (
@@ -934,7 +934,7 @@ export function RatingConfigManager({ result }: RatingConfigManagerProps) {
                           formValues.appearance.accentColor
                         )
                           ? formValues.appearance.accentColor
-                          : "#18181b",
+                          : "#2563eb",
                       }}
                     />
                     <Input
@@ -954,7 +954,7 @@ export function RatingConfigManager({ result }: RatingConfigManagerProps) {
                           },
                         }));
                       }}
-                      placeholder="#18181b"
+                      placeholder="#2563eb"
                       aria-invalid={Boolean(
                         fieldErrors["appearance.accentColor"]
                       )}

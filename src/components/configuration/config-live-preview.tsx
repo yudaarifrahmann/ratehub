@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Eye, RotateCcw, Star } from "lucide-react";
+import { CheckCircle2, Eye, RotateCcw, X } from "lucide-react";
 import { cn } from "cn";
+import { Star3D } from "@/components/shared/star-3d";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,18 +34,26 @@ function getContrastTextColor(hexColor: string): string {
   const b = Number.parseInt(clean.slice(4, 6), 16);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 
-  return luminance > 0.62 ? "#18181b" : "#ffffff";
+  return luminance > 0.65 ? "#18181b" : "#ffffff";
+}
+
+function sanitizePreviewAccent(input: string): string {
+  if (/^#[0-9a-fA-F]{6}$/.test(input)) {
+    const lower = input.toLowerCase();
+    if (lower === "#18181b" || lower === "#000000") {
+      return "#2563eb";
+    }
+    return lower;
+  }
+  return "#2563eb";
 }
 
 export function ConfigLivePreview({ values }: ConfigLivePreviewProps) {
   const [previewMode, setPreviewMode] = useState<"form" | "success">("form");
-  const [selectedValue, setSelectedValue] = useState<number>(
-    values.rating_scale
-  );
-
-  const activeScale =
-    values.rating_type === "stars" ? 5 : values.rating_scale;
-  const clampedSelection = Math.min(selectedValue, activeScale);
+  const [appearanceValue, setAppearanceValue] = useState<number>(5);
+  const [appearanceHover, setAppearanceHover] = useState<number>(0);
+  const [performanceValue, setPerformanceValue] = useState<number>(4);
+  const [performanceHover, setPerformanceHover] = useState<number>(0);
 
   const positionLabel =
     POPUP_POSITION_OPTIONS.find((item) => item.value === values.popup_position)
@@ -55,34 +64,43 @@ export function ConfigLivePreview({ values }: ConfigLivePreviewProps) {
     )?.label ?? values.popup_frequency;
 
   const isRounded = values.appearance.borderRadius === "rounded";
-  const accentColor = /^#[0-9a-fA-F]{6}$/.test(values.appearance.accentColor)
-    ? values.appearance.accentColor
-    : "#18181b";
+  const accentColor = sanitizePreviewAccent(values.appearance.accentColor);
   const accentTextColor = getContrastTextColor(accentColor);
+  const isDarkSurface = values.appearance.theme === "dark";
 
   const surfaceThemeClasses =
     values.appearance.theme === "dark"
-      ? "border-zinc-800 bg-zinc-950 text-zinc-50"
+      ? "border-slate-800 bg-slate-900 text-slate-50"
       : values.appearance.theme === "light"
-        ? "border-zinc-200 bg-white text-zinc-950"
+        ? "border-slate-200 bg-white text-slate-900"
         : "border-border bg-card text-card-foreground";
 
   const mutedTextClasses =
     values.appearance.theme === "dark"
-      ? "text-zinc-400"
+      ? "text-slate-400"
       : values.appearance.theme === "light"
-        ? "text-zinc-500"
+        ? "text-slate-500"
         : "text-muted-foreground";
 
-  const subSurfaceClasses =
+  const trayClasses =
     values.appearance.theme === "dark"
-      ? "border-zinc-800 bg-zinc-900/70"
+      ? "border-slate-700 bg-slate-800/80"
       : values.appearance.theme === "light"
-        ? "border-zinc-200 bg-zinc-50"
+        ? "border-slate-200 bg-slate-50"
         : "border-border bg-muted/40";
 
-  const containerRadiusClass = isRounded ? "rounded-xl" : "rounded-md";
-  const controlRadiusClass = isRounded ? "rounded-lg" : "rounded-sm";
+  const inputSurfaceClasses =
+    values.appearance.theme === "dark"
+      ? "border-slate-700 bg-slate-950/60"
+      : values.appearance.theme === "light"
+        ? "border-slate-200 bg-white"
+        : "border-border bg-background";
+
+  const containerRadiusClass = isRounded ? "rounded-2xl" : "rounded-lg";
+  const controlRadiusClass = isRounded ? "rounded-lg" : "rounded-md";
+
+  const activeAppearance = appearanceHover || appearanceValue;
+  const activePerformance = performanceHover || performanceValue;
 
   return (
     <Card>
@@ -91,11 +109,10 @@ export function ConfigLivePreview({ values }: ConfigLivePreviewProps) {
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-base font-medium">
               <Eye className="size-4 text-muted-foreground" />
-              <span>Preview Konfigurasi</span>
+              <span>Preview Popup</span>
             </CardTitle>
             <CardDescription className="text-xs">
-              Simulasi langsung tampilan form &amp; popup tanpa mengirim data ke
-              database.
+              Simulasi langsung popup rating compact dengan bintang 3D solid.
             </CardDescription>
           </div>
           <Badge variant="outline" className="shrink-0 font-normal">
@@ -132,226 +149,167 @@ export function ConfigLivePreview({ values }: ConfigLivePreviewProps) {
           </div>
         ) : null}
 
-        <div
-          className={cn(
-            "border p-4 shadow-sm transition-colors",
-            surfaceThemeClasses,
-            containerRadiusClass
-          )}
-        >
-          {previewMode === "success" ? (
-            <div className="flex flex-col items-center justify-center py-6 text-center">
-              <div
-                className={cn(
-                  "flex size-10 items-center justify-center",
-                  controlRadiusClass
-                )}
-                style={{
-                  backgroundColor: accentColor,
-                  color: accentTextColor,
-                }}
-              >
-                <CheckCircle2 className="size-5" />
-              </div>
-              <p className="mt-3 text-sm font-medium">
-                {values.success_message.trim() ||
-                  "Terima kasih atas penilaian Anda."}
-              </p>
-              <button
-                type="button"
-                onClick={() => setPreviewMode("form")}
-                className={cn(
-                  "mt-4 inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-80",
-                  subSurfaceClasses,
-                  controlRadiusClass
-                )}
-              >
-                <RotateCcw className="size-3" />
-                <span>Kembali ke Form</span>
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="space-y-1 border-b border-current/10 pb-3">
-                <p className="text-xs font-medium tracking-wide uppercase opacity-75">
-                  {values.popup_title.trim() || "Judul Popup"}
-                </p>
-                {values.popup_description?.trim() ? (
-                  <p className={cn("text-xs leading-relaxed", mutedTextClasses)}>
-                    {values.popup_description}
-                  </p>
-                ) : null}
-              </div>
+        <div className="flex justify-center">
+          <div
+            className={cn(
+              "w-full max-w-[348px] overflow-hidden border shadow-md transition-colors",
+              surfaceThemeClasses,
+              containerRadiusClass
+            )}
+          >
+            <div className="h-1 w-full" style={{ backgroundColor: accentColor }} />
 
-              <div className="space-y-1">
-                <p className="text-sm font-medium leading-snug">
-                  {values.question_title.trim() || "Judul pertanyaan rating"}
-                </p>
-                {values.question_description?.trim() ? (
-                  <p className={cn("text-xs leading-relaxed", mutedTextClasses)}>
-                    {values.question_description}
-                  </p>
-                ) : null}
-              </div>
-
-              {values.collect_name || values.collect_class ? (
-                <div
-                  className={cn(
-                    "space-y-1.5 border p-2.5 text-xs",
-                    subSurfaceClasses,
-                    controlRadiusClass
-                  )}
-                >
-                  <p className={cn("text-[11px] font-medium", mutedTextClasses)}>
-                    Identitas dari aplikasi sumber (otomatis)
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {values.collect_name ? (
-                      <span
-                        className={cn(
-                          "border px-2 py-0.5 text-[11px]",
-                          subSurfaceClasses,
-                          controlRadiusClass
-                        )}
-                      >
-                        Nama: Siswa WebPKL
-                      </span>
-                    ) : null}
-                    {values.collect_class ? (
-                      <span
-                        className={cn(
-                          "border px-2 py-0.5 text-[11px]",
-                          subSurfaceClasses,
-                          controlRadiusClass
-                        )}
-                      >
-                        Kelas: XII RPL 1
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium">
-                    Penilaian{" "}
-                    <span className={mutedTextClasses}>(Wajib)</span>
-                  </span>
-                  <span className={cn("tabular-nums", mutedTextClasses)}>
-                    {clampedSelection} / {activeScale}
-                  </span>
-                </div>
-
-                {values.rating_type === "stars" ? (
-                  <div className="flex items-center gap-1.5">
-                    {[1, 2, 3, 4, 5].map((starValue) => {
-                      const active = starValue <= clampedSelection;
-                      return (
-                        <button
-                          key={starValue}
-                          type="button"
-                          onClick={() => setSelectedValue(starValue)}
-                          aria-label={`Pilih ${starValue} bintang`}
-                          className={cn(
-                            "flex size-9 items-center justify-center border transition-colors",
-                            controlRadiusClass,
-                            active
-                              ? "border-transparent"
-                              : cn(subSurfaceClasses, mutedTextClasses)
-                          )}
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: accentColor,
-                                  color: accentTextColor,
-                                }
-                              : undefined
-                          }
-                        >
-                          <Star
-                            className={cn(
-                              "size-4",
-                              active ? "fill-current" : ""
-                            )}
-                          />
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {Array.from(
-                      { length: activeScale },
-                      (_, index) => index + 1
-                    ).map((numValue) => {
-                      const active = numValue === clampedSelection;
-                      return (
-                        <button
-                          key={numValue}
-                          type="button"
-                          onClick={() => setSelectedValue(numValue)}
-                          className={cn(
-                            "h-8 border text-xs font-medium tabular-nums transition-colors",
-                            controlRadiusClass,
-                            active
-                              ? "border-transparent"
-                              : cn(subSurfaceClasses, "hover:opacity-80")
-                          )}
-                          style={
-                            active
-                              ? {
-                                  backgroundColor: accentColor,
-                                  color: accentTextColor,
-                                }
-                              : undefined
-                          }
-                        >
-                          {numValue}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {values.enable_comment ? (
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-medium">
-                    Komentar{" "}
-                    <span className={mutedTextClasses}>
-                      ({values.require_comment ? "Wajib" : "Opsional"})
-                    </span>
-                  </span>
+            <div className="p-4">
+              {previewMode === "success" ? (
+                <div className="flex flex-col items-center justify-center py-4 text-center">
                   <div
                     className={cn(
-                      "min-h-14 border px-2.5 py-2 text-xs",
-                      subSurfaceClasses,
-                      mutedTextClasses,
+                      "flex size-10 items-center justify-center",
+                      controlRadiusClass
+                    )}
+                    style={{
+                      backgroundColor: accentColor,
+                      color: accentTextColor,
+                    }}
+                  >
+                    <CheckCircle2 className="size-5" />
+                  </div>
+                  <p className="mt-3 text-sm font-medium">
+                    {values.success_message.trim() ||
+                      "Terima kasih! Penilaian kamu berhasil dikirim."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("form")}
+                    className={cn(
+                      "mt-3 inline-flex items-center gap-1.5 border px-3 py-1 text-xs font-medium transition-opacity hover:opacity-80",
+                      trayClasses,
                       controlRadiusClass
                     )}
                   >
-                    Tulis masukan atau saran Anda...
-                  </div>
+                    <RotateCcw className="size-3" />
+                    <span>Kembali</span>
+                  </button>
                 </div>
-              ) : null}
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="text-[15px] font-bold leading-snug tracking-tight">
+                      {values.question_title.trim() ||
+                        "Bagaimana pengalaman kamu di Tata Riksa K-One?"}
+                    </h3>
+                    <span
+                      className={cn(
+                        "inline-flex size-6 shrink-0 items-center justify-center",
+                        mutedTextClasses
+                      )}
+                      aria-hidden="true"
+                    >
+                      <X className="size-3.5" />
+                    </span>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setPreviewMode("success")}
-                className={cn(
-                  "flex h-9 w-full items-center justify-center px-3 text-xs font-medium transition-opacity hover:opacity-90",
-                  controlRadiusClass
-                )}
-                style={{
-                  backgroundColor: accentColor,
-                  color: accentTextColor,
-                }}
-              >
-                {values.submit_label.trim() || "Kirim Rating"}
-              </button>
+                  <div className="space-y-1">
+                    <p className={cn("text-xs italic font-medium", mutedTextClasses)}>
+                      Tampilan Web :
+                    </p>
+                    <div
+                      className={cn(
+                        "flex items-center justify-between gap-1 border px-2 py-1.5",
+                        trayClasses,
+                        controlRadiusClass
+                      )}
+                    >
+                      {[1, 2, 3, 4, 5].map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onMouseEnter={() => setAppearanceHover(val)}
+                          onMouseLeave={() => setAppearanceHover(0)}
+                          onClick={() => setAppearanceValue(val)}
+                          aria-label={`Tampilan Web ${val} bintang`}
+                          className="flex h-9 flex-1 items-center justify-center rounded-md transition-transform duration-150 hover:-translate-y-0.5 hover:scale-110 active:scale-95"
+                        >
+                          <Star3D
+                            active={val <= activeAppearance}
+                            darkSurface={isDarkSurface}
+                            size={26}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className={cn("text-xs italic font-medium", mutedTextClasses)}>
+                      Performa Web :
+                    </p>
+                    <div
+                      className={cn(
+                        "flex items-center justify-between gap-1 border px-2 py-1.5",
+                        trayClasses,
+                        controlRadiusClass
+                      )}
+                    >
+                      {[1, 2, 3, 4, 5].map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onMouseEnter={() => setPerformanceHover(val)}
+                          onMouseLeave={() => setPerformanceHover(0)}
+                          onClick={() => setPerformanceValue(val)}
+                          aria-label={`Performa Web ${val} bintang`}
+                          className="flex h-9 flex-1 items-center justify-center rounded-md transition-transform duration-150 hover:-translate-y-0.5 hover:scale-110 active:scale-95"
+                        >
+                          <Star3D
+                            active={val <= activePerformance}
+                            darkSurface={isDarkSurface}
+                            size={26}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {values.enable_comment ? (
+                    <div className="space-y-1">
+                      <span className="block text-xs font-semibold">
+                        Komentar{" "}
+                        <span className={cn("font-normal", mutedTextClasses)}>
+                          ({values.require_comment ? "wajib" : "opsional"})
+                        </span>
+                      </span>
+                      <div
+                        className={cn(
+                          "min-h-14 border px-2.5 py-2 text-xs",
+                          inputSurfaceClasses,
+                          mutedTextClasses,
+                          controlRadiusClass
+                        )}
+                      >
+                        Tulis komentar kamu di sini...
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode("success")}
+                    className={cn(
+                      "flex h-9 w-full items-center justify-center px-3 text-[13px] font-semibold shadow-xs transition-opacity hover:opacity-90",
+                      controlRadiusClass
+                    )}
+                    style={{
+                      backgroundColor: accentColor,
+                      color: accentTextColor,
+                    }}
+                  >
+                    {values.submit_label.trim() || "Kirim Penilaian"}
+                  </button>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
         <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3 text-xs">

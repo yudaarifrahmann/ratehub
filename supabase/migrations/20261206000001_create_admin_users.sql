@@ -1,7 +1,7 @@
 -- =============================================================================
 -- RateHub Tahap 2: Tabel Administrator & Kebijakan RLS
 -- =============================================================================
--- Jalankan SQL ini di Supabase Dashboard -> SQL Editor sebelum menguji login.
+-- Jalankan SQL ini di Supabase Dashboard -> SQL Editor (urutan ke-1).
 -- Tabel ini memisahkan akun autentikasi umum (auth.users) dengan daftar
 -- administrator resmi yang berhak mengakses dashboard RateHub.
 
@@ -15,10 +15,15 @@ create table if not exists public.admin_users (
   updated_at timestamptz not null default now()
 );
 
+create index if not exists idx_admin_users_active
+  on public.admin_users (id)
+  where is_active = true;
+
 -- Fungsi & trigger otomatis untuk memperbarui kolom updated_at
 create or replace function public.handle_admin_users_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -52,7 +57,7 @@ create policy "Admin can view own admin record"
 -- =============================================================================
 -- 1. Buat user terlebih dahulu di Supabase Dashboard -> Authentication -> Users
 --    (Add user -> Create new user) dengan email & password admin yang diinginkan.
--- 2. Salin User UID (atau cocokkan berdasarkan email) lalu jalankan query berikut:
+-- 2. Lalu jalankan query berikut dengan mengganti EMAIL_ADMIN_ANDA:
 --
 -- insert into public.admin_users (id, email, full_name, role, is_active)
 -- select id, email, 'Administrator RateHub', 'super_admin', true
