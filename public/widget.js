@@ -31,7 +31,7 @@
     commentValue: "",
     isSubmitting: false,
     isSuccess: false,
-    handledInCurrentLoad: false,
+    submittedInCurrentLoad: false,
     errorMessage: "",
     isOpen: false,
   };
@@ -152,16 +152,6 @@
     );
   }
 
-  function getUserSessionDismissedKey(config) {
-    if (!state.userId) return "";
-    return (
-      "ratehub_v1_user_dismissed:" +
-      getScopePrefix(config) +
-      ":" +
-      encodeURIComponent(state.userId)
-    );
-  }
-
   function shouldShowByFrequency(config) {
     var freq = config.popup && config.popup.frequency;
     if (freq === "every_visit") {
@@ -172,7 +162,7 @@
     }
     if (freq === "once_per_user") {
       if (!state.userId) {
-        return !state.handledInCurrentLoad;
+        return !state.submittedInCurrentLoad;
       }
 
       var userKey = getUserSubmittedKey(config);
@@ -181,14 +171,6 @@
         (userKey && storageGet(window.localStorage, userKey) === "1") ||
         (legacyUserKey &&
           storageGet(window.localStorage, legacyUserKey) === "1")
-      ) {
-        return false;
-      }
-
-      var dismissedKey = getUserSessionDismissedKey(config);
-      if (
-        dismissedKey &&
-        storageGet(window.sessionStorage, dismissedKey) === "1"
       ) {
         return false;
       }
@@ -202,14 +184,6 @@
     var freq = config.popup && config.popup.frequency;
     if (freq === "once_per_session") {
       storageSet(window.sessionStorage, getSessionKey(config), "1");
-      return;
-    }
-    if (freq === "once_per_user") {
-      state.handledInCurrentLoad = true;
-      var dismissedKey = getUserSessionDismissedKey(config);
-      if (dismissedKey) {
-        storageSet(window.sessionStorage, dismissedKey, "1");
-      }
     }
   }
 
@@ -220,7 +194,7 @@
       return;
     }
     if (freq === "once_per_user") {
-      state.handledInCurrentLoad = true;
+      state.submittedInCurrentLoad = true;
       var userKey = getUserSubmittedKey(config);
       if (userKey) {
         storageSet(window.localStorage, userKey, "1");
